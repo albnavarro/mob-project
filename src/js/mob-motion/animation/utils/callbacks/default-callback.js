@@ -15,7 +15,7 @@ export const defaultCallback = ({
     /**
      * Fire callback without stagger.
      */
-    if (stagger.each === 0 || !useStagger) {
+    if (!useStagger || stagger.each === 0) {
         MobCore.useFrame(() => {
             for (const { cb } of callback) {
                 cb(callbackObject);
@@ -70,7 +70,7 @@ export const defaultCallbackOnComplete = ({
     /**
      * Fire callback without stagger.
      */
-    if (stagger.each === 0 || !useStagger) {
+    if (!useStagger || stagger.each === 0) {
         onComplete();
 
         MobCore.useNextFrame(() => {
@@ -108,10 +108,12 @@ export const defaultCallbackOnComplete = ({
                 return;
             }
 
-            if (index === fastestStagger.index) {
-                cb(callbackObject);
-                onComplete();
+            if (index !== fastestStagger.index) {
+                return;
             }
+
+            cb(callbackObject);
+            onComplete();
         }, frame);
     }
 
@@ -135,10 +137,12 @@ export const defaultCallbackOnComplete = ({
             /**
              * Fire callback cache immediately.
              */
-            if (index === fastestStagger.index) {
-                MobCore.useCache.fireObject({ id: cb, obj: callbackObject });
-                onComplete();
+            if (index !== fastestStagger.index) {
+                return;
             }
+
+            MobCore.useCache.fireObject({ id: cb, obj: callbackObject });
+            onComplete();
         }, frame);
     }
 

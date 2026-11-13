@@ -17,9 +17,9 @@ export const maxDepth = (object) => {
     if (!storeType.isObject(object)) return 0;
     const values = Object.values(object);
 
-    if (values.length === 0) return 1;
-
-    return Math.max(...values.map((value) => maxDepth(value))) + 1;
+    return values.length === 0
+        ? 1
+        : Math.max(...values.map((value) => maxDepth(value))) + 1;
 };
 
 /**
@@ -50,28 +50,22 @@ export const getDataRecursive = (data, shouldRecursive = true) => {
              *
              * - This step set shouldRecursive to false.
              */
-            if (!isComplex && storeType.isObject(value) && shouldRecursive) {
+            if (shouldRecursive && !isComplex && storeType.isObject(value)) {
                 return [key, getDataRecursive(value, false)];
             }
 
             /**
              * Alert too many nested obj without 'any'
              */
-            if (!isComplex && storeType.isObject(value) && !shouldRecursive) {
+            if (!shouldRecursive && !isComplex && storeType.isObject(value)) {
                 storeDepthWarning(3, getLogStyle());
             }
 
             /**
-             * - Return value for specific KEY in complex state.
+             * - Complex state: return value for specific KEY.
+             * - Simple value: return value.
              */
-            if (isComplex) {
-                return [key, value[STORE_VALUE_KEY]];
-            }
-
-            /**
-             * Simple value
-             */
-            return [key, value];
+            return [key, isComplex ? value[STORE_VALUE_KEY] : value];
         })
     );
 };
@@ -100,7 +94,7 @@ export const getPropRecursive = (
              *
              * - This step set shouldRecursive to false.
              */
-            if (!isComplex && storeType.isObject(value) && shouldRecursive) {
+            if (shouldRecursive && !isComplex && storeType.isObject(value)) {
                 return [key, getPropRecursive(value, prop, fallback, false)];
             }
 
@@ -161,11 +155,7 @@ export const cloneValueOrGet = ({ value }) => {
         return { ...value };
     }
 
-    if (checkType(Array, value)) {
-        return [...value];
-    }
-
-    return value;
+    return checkType(Array, value) ? [...value] : value;
 };
 
 /**

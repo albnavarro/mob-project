@@ -725,19 +725,19 @@ export class MobSmoothScroller {
      * Update scroller after user Tab
      */
     #setUsability() {
-        let tabIsActive = false;
+        let isTabActive = false;
 
         if (this.#syncTab) {
             this.#unSubscribeHandleTab = MobCore.useTabHandler(() => {
                 if (
-                    tabIsActive ||
+                    isTabActive ||
                     !this.#screen ||
                     !this.#scroller ||
                     /** @type {any} */ (this.#screen) === globalThis
                 )
                     return;
 
-                tabIsActive = true;
+                isTabActive = true;
                 const screenEl = /** @type {HTMLElement} */ (this.#screen);
                 const scrollerEl = /** @type {HTMLElement} */ (this.#scroller);
 
@@ -749,7 +749,7 @@ export class MobSmoothScroller {
                             !focusedElement ||
                             !scrollerEl.contains(focusedElement)
                         ) {
-                            tabIsActive = false;
+                            isTabActive = false;
                             return;
                         }
 
@@ -765,7 +765,7 @@ export class MobSmoothScroller {
                                 /** @type {HTMLElement} */ (focusedElement)
                             )
                         ) {
-                            tabIsActive = false;
+                            isTabActive = false;
                             return;
                         }
 
@@ -803,17 +803,19 @@ export class MobSmoothScroller {
 
                         this.#updateScrollState();
                         this.#executeScroll();
-                        tabIsActive = false;
+                        isTabActive = false;
                     });
                 }, 2);
             });
         }
 
-        if (this.#syncArrow) {
-            const screen = /** @type {any} */ (this.#screen);
-            if (screen === globalThis) return;
-            screen.addEventListener('keydown', this.#eventKeyArrow);
+        if (!this.#syncArrow) {
+            return;
         }
+
+        const screen = /** @type {any} */ (this.#screen);
+        if (screen === globalThis) return;
+        screen.addEventListener('keydown', this.#eventKeyArrow);
     }
 
     /**
@@ -1006,7 +1008,7 @@ export class MobSmoothScroller {
          * - Lo motion gestirà l'animazione verso il punto di snap.
          */
         const useSnap =
-            this.#snapPoints.length > 0 ? this.#checkSnapOpportunity() : false;
+            this.#snapPoints.length > 0 && this.#checkSnapOpportunity();
 
         if (useSnap) {
             /**
@@ -1021,7 +1023,7 @@ export class MobSmoothScroller {
         this.#executeScroll();
 
         /**
-         * Schedula il timeout per tracciare la fine degli eventi di wheel.
+         * Schedula il timeout per schedulare il reset del valore delal velocitá.
          */
         if (this.#snapPoints.length > 0) {
             this.#scheduleSnapTimeout();
@@ -1038,32 +1040,34 @@ export class MobSmoothScroller {
     #onMouseDown({ target, client }) {
         if (!mq[this.#queryType](this.#breakpoint)) return;
 
-        if (
+        if (!(
             target === this.#scroller ||
             isDescendant(
                 /** @type {HTMLElement} */ (this.#scroller),
                 /** @type {HTMLElement} */ (target)
             )
-        ) {
-            this.#firstTouchValue = this.#endValue;
-            this.#dragEnable = true;
-            FreezeMobPageScroll();
-
-            /**
-             * Clear pending snap timeout.
-             */
-            if (this.#snapPoints.length > 0) this.#clearSnapTimeout();
-
-            this.#prevTouchVal = this.#getMousePos({
-                x: client?.x ?? 0,
-                y: client?.y ?? 0,
-            });
-
-            this.#touchVal = this.#getMousePos({
-                x: client?.x ?? 0,
-                y: client?.y ?? 0,
-            });
+        )) {
+            return;
         }
+
+        this.#firstTouchValue = this.#endValue;
+        this.#dragEnable = true;
+        FreezeMobPageScroll();
+
+        /**
+         * Clear pending snap timeout.
+         */
+        if (this.#snapPoints.length > 0) this.#clearSnapTimeout();
+
+        this.#prevTouchVal = this.#getMousePos({
+            x: client?.x ?? 0,
+            y: client?.y ?? 0,
+        });
+
+        this.#touchVal = this.#getMousePos({
+            x: client?.x ?? 0,
+            y: client?.y ?? 0,
+        });
     }
 
     /**
@@ -1073,24 +1077,26 @@ export class MobSmoothScroller {
         this.#dragEnable = false;
         UnFreezeMobPageScroll();
 
-        if (this.#snapPoints.length > 0) {
-            /**
-             * Check next snap on drag end;
-             */
-            this.#goToNextSnap();
-
-            /**
-             * Prepara lo stato per il prossimo input (evento) dopo uno snap da drag.
-             *
-             * - Dopo uno swipe veloce (con conseguente snap), la velocity rimane alta (es. 8.0).
-             * - Il primo wheel troverebbe velocity >= 3 e verrebbe intercettato da goToNextSnap().
-             * - Verrebbe forzato un nuovo snap (spesso verso lo stesso punto), rendendo il wheel non reattivo.
-             * - Questo metodo schedula il ripristino di velocity a 1 dopo ~25ms (1500/fps).
-             * - Così il prossimo wheel troverà velocity insufficiente per triggerare un nuovo snap e potrà scorrere
-             *   liberamente.
-             */
-            this.#scheduleSnapTimeout();
+        if (this.#snapPoints.length === 0) {
+            return;
         }
+
+        /**
+         * Check next snap on drag end;
+         */
+        this.#goToNextSnap();
+
+        /**
+         * Prepara lo stato per il prossimo input (evento) dopo uno snap da drag.
+         *
+         * - Dopo uno swipe veloce (con conseguente snap), la velocity rimane alta (es. 8.0).
+         * - Il primo wheel troverebbe velocity >= 3 e verrebbe intercettato da goToNextSnap().
+         * - Verrebbe forzato un nuovo snap (spesso verso lo stesso punto), rendendo il wheel non reattivo.
+         * - Questo metodo schedula il ripristino di velocity a 1 dopo ~25ms (1500/fps).
+         * - Così il prossimo wheel troverà velocity insufficiente per triggerare un nuovo snap e potrà scorrere
+         *   liberamente.
+         */
+        this.#scheduleSnapTimeout();
     }
 
     /**
@@ -1133,109 +1139,117 @@ export class MobSmoothScroller {
         this.#addWhellingClass();
 
         if (
-            target === this.#scroller ||
-            isDescendant(
+            target !== this.#scroller &&
+            !isDescendant(
                 /** @type {HTMLElement} */ (this.#scroller),
                 /** @type {HTMLElement} */ (target)
             )
         ) {
-            this.#dragEnable = false;
+            return;
+        }
 
-            preventDefault?.();
-            FreezeMobPageScroll();
+        this.#dragEnable = false;
 
-            /**
-             * Eseguiamo un reset del debounce per la detext del fine wheel.
-             *
-             * - Evitiamo che i valori di velocity etc.. vengano resettati troppo presto dal timeout attivo.
-             * - In questo modo goToNextSnap userá un valore di velocity reale e non forzato a 1.
-             * - CheckSnapOpportunity si occuperá di creare un nuovo timeout se necessario ( snap individuato ).
-             * - Questa é la logica della gestione del debounce attivando quando uno snap é intercettato.
-             */
-            this.#clearSnapTimeout();
+        preventDefault?.();
+        FreezeMobPageScroll();
 
-            /**
-             * Default mode.
-             */
-            const spinXdiff = Math.abs(this.#lastSpinX - spinX);
-            const spinYdiff = Math.abs(this.#lastSpinY - spinY);
+        /**
+         * Eseguiamo un reset del debounce per la detext del fine wheel.
+         *
+         * - Evitiamo che i valori di velocity etc.. vengano resettati troppo presto dal timeout attivo.
+         * - In questo modo goToNextSnap userá un valore di velocity reale e non forzato a 1.
+         * - CheckSnapOpportunity si occuperá di creare un nuovo timeout se necessario ( snap individuato ).
+         * - Questa é la logica della gestione del debounce attivando quando uno snap é intercettato.
+         */
+        this.#clearSnapTimeout();
 
-            /**
-             * In horizontal mode, allow scroll in X and Y direction.
-             */
-            const spinValue = this.#useHorizontalScroll
-                ? (() => {
-                      return spinXdiff > spinYdiff ? spinX : spinY;
-                  })()
-                : spinY;
+        /**
+         * Default mode.
+         */
+        const spinXdiff = Math.abs(this.#lastSpinX - spinX);
+        const spinYdiff = Math.abs(this.#lastSpinY - spinY);
 
-            /**
-             * When there is no advanced return;
-             */
-            if (Math.abs(spinValue) === 0) return;
+        /**
+         * In horizontal mode, allow scroll in X and Y direction.
+         */
+        const spinValue = this.#useHorizontalScroll
+            ? (() => {
+                  return spinXdiff > spinYdiff ? spinX : spinY;
+              })()
+            : spinY;
 
-            /**
-             * Normalize spinValue between -1 && 1.
-             */
-            this.#endValue += clamp(spinValue, -1, 1) * this.#speed;
-            this.#endValue = clamp(this.#endValue, 0, this.#maxValue);
-            this.#updateScrollState();
+        /**
+         * When there is no advanced return;
+         */
+        if (Math.abs(spinValue) === 0) return;
 
-            /**
-             * Gestisce il lifecycle dello snap:
-             *
-             * 1. Interrompe eventuali snap in corso (freezeSnap = false)
-             * 2. Aggiorna/Cancella il timer di debounce
-             * 3. Valuta se attivare un nuovo snap (velocity > X, direzione, etc.)
-             *
-             * Se uno snap viene attivato, il flusso corrente termina qui
-             *
-             * - Lo motion gestirà l'animazione verso il punto di snap.
-             */
-            const useSnap =
-                this.#snapPoints.length > 0
-                    ? this.#checkSnapOpportunity()
-                    : false;
+        /**
+         * Normalize spinValue between -1 && 1.
+         */
+        this.#endValue += clamp(spinValue, -1, 1) * this.#speed;
+        this.#endValue = clamp(this.#endValue, 0, this.#maxValue);
+        this.#updateScrollState();
 
-            if (useSnap) {
-                /**
-                 * Schedula il timeout per tracciare la fine degli eventi di wheel.
-                 *
-                 * - Con lo snap attivo non viene eseguita executeScroll
-                 */
-                this.#scheduleSnapTimeout();
-                return;
-            }
+        /**
+         * Gestisce il lifecycle dello snap:
+         *
+         * 1. Interrompe eventuali snap in corso (freezeSnap = false)
+         * 2. Aggiorna/Cancella il timer di debounce
+         * 3. Valuta se attivare un nuovo snap (velocity > X, direzione, etc.)
+         *
+         * Se uno snap viene attivato, il flusso corrente termina qui
+         *
+         * - Lo motion gestirà l'animazione verso il punto di snap.
+         */
+        const useSnap =
+            this.#snapPoints.length > 0 && this.#checkSnapOpportunity();
 
-            /**
-             * - Aggiorna:
-             * - PercentValue
-             *
-             * Lancia il tween
-             */
-            this.#executeScroll();
-            this.#lastSpinY = spinY;
-            this.#lastSpinX = spinX;
-
+        if (useSnap) {
             /**
              * Schedula il timeout per tracciare la fine degli eventi di wheel.
+             *
+             * - Con lo snap attivo non viene eseguita executeScroll
              */
-            if (this.#snapPoints.length > 0) {
-                this.#scheduleSnapTimeout();
-            }
+            this.#scheduleSnapTimeout();
+            return;
+        }
+
+        /**
+         * - Aggiorna:
+         * - PercentValue
+         *
+         * Lancia il tween
+         */
+        this.#executeScroll();
+        this.#lastSpinY = spinY;
+        this.#lastSpinX = spinX;
+
+        /**
+         * Schedula il timeout per tracciare la fine degli eventi di wheel.
+         */
+        if (this.#snapPoints.length > 0) {
+            this.#scheduleSnapTimeout();
         }
     }
 
     /**
      * Schedula il reset di velocity ( per coerenza anche di freezeSnap ).
+     * Questo vuol dire che abbiamo una finestra di 4 frame per contrallare l'incremento della velocitá.
+     * In questa finestra temporale `#checkSnapOpportunity()` potra se necessario lanciare uno snap.
      *
      * - Viene chiamato dopo ogni wheel, dopo uno snap o al rilascio del drag.
-     * - Il reset avviene dopo 3 frame ( 3000ms / currentFps ),
-     * - 3000 = 3 secondi.
+     * - Il reset avviene dopo 4 frame ( 4000ms / currentFps ),
+     * - 4000 = 4 secondi.
      * - CurrentFps = frame per secondo
      * - Questo serve a gestire eventi molto ravvicinati del trackpad.
-     * - Se arrivano nuovi eventi durante questa finestra, il timer viene cancellato e rischedulato, permettendo alla
-     *   velocity di accumularsi senza reset.
+     *
+     * Se arrivano azioni volontarie dell'utente durante questa finestra:
+     *
+     * - Il timer viene cancellato e rischedulato, permettendo alla velocity di accumularsi.
+     *   Questo vuol dire che dunrante piu scroll volontari e ravvicinati dell'utente possiamo accumulare i valori della velocitá.
+     *
+     * - Il layer di sicurezza 2 si occuperá di scartare gli eventi non voltari ( residui dati da device con momentum-scroll ).
+     *   Verrá infatti calcalato il lasso di tempo passato tra uno snap e un'azione di wheel, se troppo breve é un residuo del momentum-scroll
      *
      * @type {() => void}
      */
@@ -1254,6 +1268,9 @@ export class MobSmoothScroller {
         );
     }
 
+    /**
+     * Gestiamo il reset del timeout pending.
+     */
     #clearSnapTimeout() {
         if (!this.#snapResetDebounce) {
             return;
@@ -1273,6 +1290,8 @@ export class MobSmoothScroller {
     }
 
     /**
+     * Valutiamo se attivare un nuovo snap.
+     *
      * @returns {boolean | undefined}
      */
     #checkSnapOpportunity() {
@@ -1301,7 +1320,9 @@ export class MobSmoothScroller {
     }
 
     /**
-     * Go to next snap by velocity;
+     * Andiamo al prossimo snap se:
+     * - Non ci sono snap attivi.
+     * - la velocitá é >= di #velocityThreshold.
      *
      * @returns {boolean | undefined}
      */
@@ -1360,8 +1381,8 @@ export class MobSmoothScroller {
         /**
          * Identifichiamo la pausa esplicita dell'utente (ha smesso di scrollare)
          *
-         * - Usiamo lo stesso threshold del debounce (3 frame).
-         * - Se passano più di 3 frame senza nuovi eventi, consideriamo la pausa intenzionale.
+         * - Usiamo lo stesso threshold del debounce (4 frame).
+         * - Se passano più di 4 frame senza nuovi eventi, consideriamo la pausa intenzionale.
          */
         const threshold = Math.ceil(
             MobSmoothScroller.#DEBOUNCE_FRAMES / MobCore.getFps()
@@ -1370,11 +1391,18 @@ export class MobSmoothScroller {
         /**
          * Arriviamo da uno scorrimento continuo.
          *
-         * - Il check su diffEndValue ( valore attuale e precedente uguale ) é necessario perché:
+         * Check su diffEndValue:
          * - 1. Drag con movimento < 0.5px (arrotontato a 0 da Math.round())
          * - 2. Scroll oltre i limiti (clamp blocca il valore)
+         *
+         * Check su difftime
+         * - Il debounce ( timer ) é attivo solo sull' evento di wheel, non durante il drag.
+         * - Durante un drag non abbiamo la finestra di 4 frame attiva ( debounce ), la stassa si attiva solo al rilascio del touch.
+         * - Nel caso del drag l'opportunitá dello snap si ha dunque dopo il rilascio.
+         * - Individuiamo pause con il touch ancora premuto.
+         * - Poi se la pausa e piu lunga di 4 frame resettiamo la velocitá ( pausa intenzionale ).
          */
-        if (diffTime <= threshold && diffEndValue !== 0) {
+        if (diffEndValue !== 0 && diffTime <= threshold) {
             /**
              * Normalizza diffTime a un baseline di 60fps
              *
@@ -1419,7 +1447,9 @@ export class MobSmoothScroller {
         }
 
         /**
-         * Dopo una pausa gestiamo la ripresa dal valore neutro di velocitá pari a 1.
+         * Dopo una pausa intenzionale gestiamo la ripresa dal valore neutro di velocitá pari a 1.
+         * - Controllo specifico per il drag, whell é giá coperto del debounce.
+         * - Nel caso del wheel avremmo perció un doppio check
          */
         if (diffTime > threshold) {
             this.#velocity = 1;
@@ -1435,24 +1465,31 @@ export class MobSmoothScroller {
     #updateScrollState() {
         /**
          * Layer di sicurezza n1.
+         * Se abbiamo uno snap attivo non dobbiamo interferire con lo stesso.
          */
         if (this.#snapPoints.length > 0 && this.#freezeSnap) return;
 
-        /**
-         * Layer di sicurezza n2.
-         *
-         * - Se appena dopo uno snap ci troviamo inquesto punto del codice vuol dire che:
-         * - Sappiamo che stiamo esenguendo uno snap,e questo evento é da considerarsi involontario
-         * - Usiamo 100ms come threshold, nei primi 100ms da uno snap siamo sicuri che l'azione corrente é uno snap.
-         * - Ci blocchiamo subito.
-         * - Questo evento puó eseere causato da vari motivi, es: rotella del mouse con inerzia su monitor ad alta
-         *   frequenza.
-         * - 100ms sono un tempo ragionevole, dopo uno snap qualsiasi evento che arriva nei primi 100ms é per forza un
-         *   residuo indesiderato.
-         * - Senza questo controllo il target dello span corrente rischia di essere alterato.
-         */
         if (this.#snapPoints.length > 0) {
             const currentTime = MobCore.getTime();
+
+            /**
+             * Layer di sicurezza n2.
+             * Livello di protezione per i residui inviati da device con momentum-scroll ( es trakpad ).
+             * A differenza del layer 1 qui evitiamo di triggere snap involontari dati da device come il trackpad.
+             *
+             * Nei primi 100ms dopo l'inizio di uno snap, qualsiasi evento è per definizione un residuo.
+             * L'utente non può fisicamente generare un input volontario così vicino all'inizio di uno snap,
+             * e se anche lo facesse, non vuole certo dirottare lo snap appena partito.
+             *
+             * - Qui impediamo che #percent e #velocity vengano alterati.
+             *
+             * #checkSnapOpportunity() a ogni evento `whell` esegue `freezeSnap = false`
+             * Questo per interropere lo snap corrente a ogni movimento `volontario` dell'utente.
+             * Dopo di che viene valutato se avviare un nuovo snap.
+             * Nel caso di un device come un trakpad gli eventi inviati posso essere residui del momentum e non azini voltarie.
+             *
+             * 100ms sono il tempo che si usa per bypassare eventi non voltari ma residui del `momentum-scroll`.
+             */
             const timeFromLastSnap = Math.abs(this.#lastSnapTime - currentTime);
             if (timeFromLastSnap < 100) return;
         }
@@ -1476,12 +1513,12 @@ export class MobSmoothScroller {
 
     #executeScroll() {
         /**
-         * Layer di sicurezza n1.
+         * Layer di sicurezza 3 ( ad ora non raggiungibile ).
          *
-         * - Tutti i `chiamanti` di #executeScroll devono prima eseguire `#checkSnapOpportunity()`.
-         * - `#scheduleCurrentSnap()` modificano il valore di freezeSnap a false.
-         * - Manteniamo il controllo in caso di future modifiche.
-         * - SnapPoints.length serve a proteggere per fuiture modifiche, attualamente non sarebbe necessario.
+         * Ultimo livello di sicurezza, di fatte una `ridondanza` del Layer 1.
+         * Se uno snap é attivo `#goToNextSnap` ha chiamto `#move()`.
+         * `#move()` si é gia occupato del `goTo`.
+         * Non alteriamo lo snap attivo e skippiamo.
          */
         if (this.#snapPoints.length > 0 && this.#freezeSnap) return;
 
@@ -1702,8 +1739,7 @@ export class MobSmoothScroller {
      * @returns {Promise<void>} Percent position in percent, from 0 to 100
      */
     move(percent) {
-        if (!mq[this.#queryType](this.#breakpoint))
-            return new Promise((resolve) => resolve());
+        if (!mq[this.#queryType](this.#breakpoint)) return Promise.resolve();
 
         this.#percent = percent;
         this.#endValue = clamp(

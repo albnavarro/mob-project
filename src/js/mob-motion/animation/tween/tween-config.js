@@ -5,7 +5,9 @@ import { handleSetUp } from '../../setup.js';
 import { easeReference } from '../utils/set-up/set-up-validation.js';
 import { tweenEaseWarning } from '../utils/warning.js';
 
-/** @type{Record<string, any>} */
+/**
+@type{Record<string, any>}
+*/
 export const tweenConfig = {
     [easeReference.easeLinear]: (
         /** @type {number} */ elapsed,
@@ -40,13 +42,10 @@ export const tweenConfig = {
         /** @type {number} */ amountOfChange,
         /** @type {number} */ duration
     ) => {
-        if ((elapsed /= duration / 2) < 1) {
-            return (amountOfChange / 2) * elapsed * elapsed + initialValue;
-        }
-        return (
-            (-amountOfChange / 2) * (--elapsed * (elapsed - 2) - 1) +
-            initialValue
-        );
+        return (elapsed /= duration / 2) < 1
+            ? (amountOfChange / 2) * elapsed * elapsed + initialValue
+            : (-amountOfChange / 2) * (--elapsed * (elapsed - 2) - 1) +
+                  initialValue;
     },
     [easeReference.easeInCubic]: (
         /** @type {number} */ elapsed,
@@ -77,16 +76,10 @@ export const tweenConfig = {
         /** @type {number} */ amountOfChange,
         /** @type {number} */ duration
     ) => {
-        if ((elapsed /= duration / 2) < 1) {
-            return (
-                (amountOfChange / 2) * elapsed * elapsed * elapsed +
-                initialValue
-            );
-        }
-        return (
-            (amountOfChange / 2) * ((elapsed -= 2) * elapsed * elapsed + 2) +
-            initialValue
-        );
+        return (elapsed /= duration / 2) < 1
+            ? (amountOfChange / 2) * elapsed * elapsed * elapsed + initialValue
+            : (amountOfChange / 2) * ((elapsed -= 2) * elapsed * elapsed + 2) +
+                  initialValue;
     },
     [easeReference.easeInQuart]: (
         /** @type {number} */ elapsed,
@@ -125,17 +118,12 @@ export const tweenConfig = {
         /** @type {number} */ amountOfChange,
         /** @type {number} */ duration
     ) => {
-        if ((elapsed /= duration / 2) < 1) {
-            return (
-                (amountOfChange / 2) * elapsed * elapsed * elapsed * elapsed +
-                initialValue
-            );
-        }
-        return (
-            (-amountOfChange / 2) *
-                ((elapsed -= 2) * elapsed * elapsed * elapsed - 2) +
-            initialValue
-        );
+        return (elapsed /= duration / 2) < 1
+            ? (amountOfChange / 2) * elapsed * elapsed * elapsed * elapsed +
+                  initialValue
+            : (-amountOfChange / 2) *
+                  ((elapsed -= 2) * elapsed * elapsed * elapsed - 2) +
+                  initialValue;
     },
     [easeReference.easeInQuint]: (
         /** @type {number} */ elapsed,
@@ -176,22 +164,17 @@ export const tweenConfig = {
         /** @type {number} */ amountOfChange,
         /** @type {number} */ duration
     ) => {
-        if ((elapsed /= duration / 2) < 1) {
-            return (
-                (amountOfChange / 2) *
-                    elapsed *
-                    elapsed *
-                    elapsed *
-                    elapsed *
-                    elapsed +
-                initialValue
-            );
-        }
-        return (
-            (amountOfChange / 2) *
-                ((elapsed -= 2) * elapsed * elapsed * elapsed * elapsed + 2) +
-            initialValue
-        );
+        return (elapsed /= duration / 2) < 1
+            ? (amountOfChange / 2) *
+                  elapsed *
+                  elapsed *
+                  elapsed *
+                  elapsed *
+                  elapsed +
+                  initialValue
+            : (amountOfChange / 2) *
+                  ((elapsed -= 2) * elapsed * elapsed * elapsed * elapsed + 2) +
+                  initialValue;
     },
     [easeReference.easeInSine]: (
         /** @type {number} */ elapsed,
@@ -262,16 +245,11 @@ export const tweenConfig = {
         if (elapsed === duration) {
             return initialValue + amountOfChange;
         }
-        if ((elapsed /= duration / 2) < 1) {
-            return (
-                (amountOfChange / 2) * Math.pow(2, 10 * (elapsed - 1)) +
-                initialValue
-            );
-        }
-        return (
-            (amountOfChange / 2) * (-Math.pow(2, -10 * --elapsed) + 2) +
-            initialValue
-        );
+        return (elapsed /= duration / 2) < 1
+            ? (amountOfChange / 2) * Math.pow(2, 10 * (elapsed - 1)) +
+                  initialValue
+            : (amountOfChange / 2) * (-Math.pow(2, -10 * --elapsed) + 2) +
+                  initialValue;
     },
     [easeReference.easeInCirc]: (
         /** @type {number} */ elapsed,
@@ -303,17 +281,12 @@ export const tweenConfig = {
         /** @type {number} */ amountOfChange,
         /** @type {number} */ duration
     ) => {
-        if ((elapsed /= duration / 2) < 1) {
-            return (
-                (-amountOfChange / 2) * (Math.sqrt(1 - elapsed * elapsed) - 1) +
-                initialValue
-            );
-        }
-        return (
-            (amountOfChange / 2) *
-                (Math.sqrt(1 - (elapsed -= 2) * elapsed) + 1) +
-            initialValue
-        );
+        return (elapsed /= duration / 2) < 1
+            ? (-amountOfChange / 2) * (Math.sqrt(1 - elapsed * elapsed) - 1) +
+                  initialValue
+            : (amountOfChange / 2) *
+                  (Math.sqrt(1 - (elapsed -= 2) * elapsed) + 1) +
+                  initialValue;
     },
     [easeReference.easeInElastic]: (
         /** @type {number} */ elapsed,
@@ -403,25 +376,20 @@ export const tweenConfig = {
         } else {
             s = (p / (2 * Math.PI)) * Math.asin(amountOfChange / a);
         }
-        if (elapsed < 1) {
-            return (
-                -0.5 *
-                    (a *
-                        Math.pow(2, 10 * (elapsed -= 1)) *
-                        Math.sin(
-                            ((elapsed * duration - s) * (2 * Math.PI)) / p
-                        )) +
-                initialValue
-            );
-        }
-        return (
-            a *
-                Math.pow(2, -10 * (elapsed -= 1)) *
-                Math.sin(((elapsed * duration - s) * (2 * Math.PI)) / p) *
-                0.5 +
-            amountOfChange +
-            initialValue
-        );
+        return elapsed < 1
+            ? -0.5 *
+                  (a *
+                      Math.pow(2, 10 * (elapsed -= 1)) *
+                      Math.sin(
+                          ((elapsed * duration - s) * (2 * Math.PI)) / p
+                      )) +
+                  initialValue
+            : a *
+                  Math.pow(2, -10 * (elapsed -= 1)) *
+                  Math.sin(((elapsed * duration - s) * (2 * Math.PI)) / p) *
+                  0.5 +
+                  amountOfChange +
+                  initialValue;
     },
     [easeReference.easeInBack]: (
         /** @type {number} */ elapsed,
@@ -461,19 +429,16 @@ export const tweenConfig = {
         /** @type {number} */ duration,
         s = 1.70158
     ) => {
-        if ((elapsed /= duration / 2) < 1) {
-            return (
-                (amountOfChange / 2) *
-                    (elapsed * elapsed * (((s *= 1.525) + 1) * elapsed - s)) +
-                initialValue
-            );
-        }
-        return (
-            (amountOfChange / 2) *
-                ((elapsed -= 2) * elapsed * (((s *= 1.525) + 1) * elapsed + s) +
-                    2) +
-            initialValue
-        );
+        return (elapsed /= duration / 2) < 1
+            ? (amountOfChange / 2) *
+                  (elapsed * elapsed * (((s *= 1.525) + 1) * elapsed - s)) +
+                  initialValue
+            : (amountOfChange / 2) *
+                  ((elapsed -= 2) *
+                      elapsed *
+                      (((s *= 1.525) + 1) * elapsed + s) +
+                      2) +
+                  initialValue;
     },
     [easeReference.easeInBounce]: (
         /** @type {number} */ elapsed,
@@ -524,29 +489,24 @@ export const tweenConfig = {
         /** @type {number} */ amountOfChange,
         /** @type {number} */ duration
     ) => {
-        if (elapsed < duration / 2) {
-            return (
-                tweenConfig[easeReference.easeInBounce](
-                    elapsed * 2,
-                    0,
-                    amountOfChange,
-                    duration
-                ) *
-                    0.5 +
-                initialValue
-            );
-        }
-        return (
-            tweenConfig[easeReference.easeOutBounce](
-                elapsed * 2 - duration,
-                0,
-                amountOfChange,
-                duration
-            ) *
-                0.5 +
-            amountOfChange * 0.5 +
-            initialValue
-        );
+        return elapsed < duration / 2
+            ? tweenConfig[easeReference.easeInBounce](
+                  elapsed * 2,
+                  0,
+                  amountOfChange,
+                  duration
+              ) *
+                  0.5 +
+                  initialValue
+            : tweenConfig[easeReference.easeOutBounce](
+                  elapsed * 2 - duration,
+                  0,
+                  amountOfChange,
+                  duration
+              ) *
+                  0.5 +
+                  amountOfChange * 0.5 +
+                  initialValue;
     },
 };
 

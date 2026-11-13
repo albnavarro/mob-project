@@ -44,7 +44,7 @@ import {
     getRetReverseValue,
     getStartPoint,
     getValueOnSwitch,
-    detectViewportInterception,
+    checkIfisInViewport,
     processFixedLimit,
     getScrollFunction,
 } from './mob-scroller-utils.js';
@@ -365,12 +365,12 @@ export default class MobScroller {
     #item;
 
     /**
-     * @type {HTMLElement | globalThis | null}
+     * @type {HTMLElement | typeof globalThis | null}
      */
     #scroller;
 
     /**
-     * @type {HTMLElement | globalThis | null}
+     * @type {HTMLElement | typeof globalThis | null}
      */
     #screen;
 
@@ -1237,9 +1237,9 @@ export default class MobScroller {
      */
     #getScrollValueOnMove(value) {
         if (value === undefined) return;
-        if (this.#screen !== globalThis) return value + this.#screenPosition;
-
-        return value;
+        return this.#screen === globalThis
+            ? value
+            : value + this.#screenPosition;
     }
 
     /**
@@ -1254,7 +1254,7 @@ export default class MobScroller {
             this.#getScrollerOffset();
         }
 
-        this.#isInViewport = detectViewportInterception({
+        this.#isInViewport = checkIfisInViewport({
             offset: this.#offset,
             height: this.#height,
             gap: this.#gap,
@@ -1370,8 +1370,8 @@ export default class MobScroller {
              * Skip unnecessary rendering ( no control from outside )
              */
             if (
-                (this.#endValue === this.#lastValue && !forceRender) ||
-                (!this.#isInViewport && !forceRender)
+                !forceRender &&
+                (this.#endValue === this.#lastValue || !this.#isInViewport)
             )
                 return;
 
@@ -1766,7 +1766,7 @@ export default class MobScroller {
         this.#willChangeIsActive = this.#useWillChange
             ? MobCore.mustMakeSomething()
             : false;
-        const shouldWill =
+        const propiertiesToWillChange =
             this.#willChangeIsActive && this.#force3D ? 'transform' : '';
 
         /**
@@ -1779,37 +1779,37 @@ export default class MobScroller {
         switch (this.#propierties) {
             case MobScrollerConstant.PROP_VERTICAL: {
                 el.style.transform = `${force3DStyle} translateY(${valueParsed}px)`;
-                el.style.willChange = shouldWill;
+                el.style.willChange = propiertiesToWillChange;
                 break;
             }
 
             case MobScrollerConstant.PROP_HORIZONTAL: {
                 el.style.transform = `${force3DStyle} translateX(${valueParsed}px)`;
-                el.style.willChange = shouldWill;
+                el.style.willChange = propiertiesToWillChange;
                 break;
             }
 
             case MobScrollerConstant.PROP_ROTATE: {
                 el.style.transform = `${force3DStyle} rotate(${valueParsed}deg)`;
-                el.style.willChange = shouldWill;
+                el.style.willChange = propiertiesToWillChange;
                 break;
             }
 
             case MobScrollerConstant.PROP_ROTATEY: {
                 el.style.transform = `${force3DStyle} rotateY(${valueParsed}deg)`;
-                el.style.willChange = shouldWill;
+                el.style.willChange = propiertiesToWillChange;
                 break;
             }
 
             case MobScrollerConstant.PROP_ROTATEX: {
                 el.style.transform = `${force3DStyle} rotateX(${valueParsed}deg)`;
-                el.style.willChange = shouldWill;
+                el.style.willChange = propiertiesToWillChange;
                 break;
             }
 
             case MobScrollerConstant.PROP_ROTATEZ: {
                 el.style.transform = `${force3DStyle} rotateZ(${valueParsed}deg)`;
-                el.style.willChange = shouldWill;
+                el.style.willChange = propiertiesToWillChange;
                 break;
             }
 
@@ -1824,7 +1824,7 @@ export default class MobScroller {
                         ? value
                         : 1 + value / 1000;
                 el.style.transform = `${force3DStyle} scale(${scaleVal})`;
-                el.style.willChange = shouldWill;
+                el.style.willChange = propiertiesToWillChange;
                 break;
             }
 
@@ -1834,7 +1834,7 @@ export default class MobScroller {
                         ? value
                         : 1 + value / 1000;
                 el.style.transform = `${force3DStyle} scaleX(${scaleVal})`;
-                el.style.willChange = shouldWill;
+                el.style.willChange = propiertiesToWillChange;
                 break;
             }
 
@@ -1844,7 +1844,7 @@ export default class MobScroller {
                         ? value
                         : 1 + value / 1000;
                 el.style.transform = `${force3DStyle} scaleY(${scaleVal})`;
-                el.style.willChange = shouldWill;
+                el.style.willChange = propiertiesToWillChange;
                 break;
             }
 
@@ -1863,7 +1863,7 @@ export default class MobScroller {
      */
     #resetTweenStyle(item) {
         // @ts-ignore
-        if (this.#tween && item) item.style = '';
+        if (item && this.#tween) item.style = '';
     }
 
     /**
@@ -2019,28 +2019,30 @@ export default class MobScroller {
         /**
          * Initialize pin
          */
-        if (this.#pin) {
-            this.#pinInstance = new MobScrollerPin();
+        if (!this.#pin) {
+            return;
+        }
 
-            if (mq[this.#queryType](this.#breakpoint)) {
-                MobCore.useNextTick(() => {
-                    this.#getScrollerOffset();
-                    this.#pinInstance?.init(this.#getPinParams());
-                    this.#pinInstance?.onScroll(this.#scrollerScroll);
-                });
-            }
+        this.#pinInstance = new MobScrollerPin();
+
+        if (mq[this.#queryType](this.#breakpoint)) {
+            MobCore.useNextTick(() => {
+                this.#getScrollerOffset();
+                this.#pinInstance?.init(this.#getPinParams());
+                this.#pinInstance?.onScroll(this.#scrollerScroll);
+            });
         }
     }
 
     /**
-     * @param {HTMLElement | globalThis} scroller
+     * @param {HTMLElement | typeof globalThis} scroller
      */
     setScroller(scroller) {
         this.#scroller = domNodeIsValidAndReturnElOrWin(scroller, true);
     }
 
     /**
-     * @param {HTMLElement | globalThis} screen
+     * @param {HTMLElement | typeof globalThis} screen
      */
     setScreen(screen) {
         this.#screen = domNodeIsValidAndReturnElOrWin(screen, true);
@@ -2220,7 +2222,7 @@ export default class MobScroller {
      * @param {import('./type.js').MobScrollerMove} obj
      */
     move({ value, parentIsMoving = false }) {
-        if (!mq[this.#queryType](this.#breakpoint) || !value) return;
+        if (!value || !mq[this.#queryType](this.#breakpoint)) return;
         this.#iSControlledFromOutside = true;
         const scrollVal = this.#getScrollValueOnMove(value);
 

@@ -605,9 +605,9 @@ export default class MobSyncTimeline {
             /**
              * If is running and useCurrent is true move from current time value
              */
-            if (!this.#isStopped && !this.#isReverse && useCurrent) return;
+            if (useCurrent && !this.#isStopped && !this.#isReverse) return;
 
-            if (!this.#isStopped && this.#isReverse && useCurrent) {
+            if (useCurrent && !this.#isStopped && this.#isReverse) {
                 this.reverse();
                 return;
             }
@@ -730,8 +730,8 @@ export default class MobSyncTimeline {
             /**
              * If is running and useCurrent is true move from current time value
              */
-            if (!this.#isStopped && this.#isReverse && useCurrent) return;
-            if (!this.#isStopped && !this.#isReverse && useCurrent) {
+            if (useCurrent && !this.#isStopped && this.#isReverse) return;
+            if (useCurrent && !this.#isStopped && !this.#isReverse) {
                 this.reverse();
                 return;
             }
@@ -750,11 +750,12 @@ export default class MobSyncTimeline {
         this.#isStopped = false;
         this.#isInPause = true;
 
-        if (freezeCache) {
-            for (const item of this.#sequencers) {
-                item.freezeCachedId();
-            }
+        if (!freezeCache) {
             return;
+        }
+
+        for (const item of this.#sequencers) {
+            item.freezeCachedId();
         }
     }
 
@@ -766,11 +767,12 @@ export default class MobSyncTimeline {
 
         this.#isInPause = false;
 
-        if (unFreezeCache) {
-            for (const item of this.#sequencers) {
-                item.unFreezeCachedId();
-            }
+        if (!unFreezeCache) {
             return;
+        }
+
+        for (const item of this.#sequencers) {
+            item.unFreezeCachedId();
         }
     }
 

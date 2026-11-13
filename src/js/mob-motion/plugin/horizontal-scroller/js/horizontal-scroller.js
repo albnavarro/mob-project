@@ -344,7 +344,8 @@ export class MobHorizontalScroller {
      *                 <div class="trigger"></div>
      *             </div>
      *         </div>
-     *     ``````javascript
+     *     ```
+     *     ```javascript
      *         JS:
      *         const myHorizontalScroller = new HorizontalScroller({
      *             root: '.root',
@@ -352,7 +353,7 @@ export class MobHorizontalScroller {
      *             row: '.row',
      *             column: '.column',
      *             trigger: '.trigger',
-     *             shadowClass: '.myShadowClass,
+     *             shadowClass: '.myShadowClass',
      *             useThrottle: [ Boolean ],
      *             useSticky: [ Boolean ],
      *             animatePin: [ Boolean ],
@@ -807,11 +808,13 @@ export class MobHorizontalScroller {
         const width = this.#horizontalWidth;
         this.#percentRange = (100 * (width - window.innerWidth)) / width;
 
-        if (width > 0) {
-            this.#trigger.style.height = `${width}px`;
-            this.#mainContainer.style.height = `${width}px`;
-            this.#row.style.width = `${width}px`;
+        if (!(width > 0)) {
+            return;
         }
+
+        this.#trigger.style.height = `${width}px`;
+        this.#mainContainer.style.height = `${width}px`;
+        this.#row.style.width = `${width}px`;
     }
 
     /**
@@ -833,28 +836,32 @@ export class MobHorizontalScroller {
      * @returns {void}
      */
     #createShadow() {
-        if (!this.#trigger) {
-            return;
-        }
-
-        if (!mq[this.#queryType](this.#breakpoint) || !this.#shadows) {
+        if (
+            !this.#trigger ||
+            !mq[this.#queryType](this.#breakpoint) ||
+            !this.#shadows
+        ) {
             return;
         }
 
         const shadowsTransition = [...this.#shadows]
             .map((item) => {
                 const shadowLabel = item.dataset['shadow'];
-                const useDebug = Object.hasOwn(item.dataset, 'debug');
-                const debugClass = useDebug ? 'debug' : '';
+                const shouldUseDebug = Object.hasOwn(item.dataset, 'debug');
+                const debugClass = shouldUseDebug ? 'debug' : '';
 
-                const leftLabel = useDebug ? `left left : ${shadowLabel}` : '';
-                const inCenterLabel = useDebug
+                const leftLabel = shouldUseDebug
+                    ? `left left : ${shadowLabel}`
+                    : '';
+                const inCenterLabel = shouldUseDebug
                     ? `in center : ${shadowLabel}`
                     : '';
-                const outCenterlabel = useDebug
+                const outCenterlabel = shouldUseDebug
                     ? `center out : ${shadowLabel}`
                     : '';
-                const endLabel = useDebug ? `in out : ${shadowLabel}` : '';
+                const endLabel = shouldUseDebug
+                    ? `in out : ${shadowLabel}`
+                    : '';
 
                 return /* HTML */ ` <div
                     class="${this.#shadowMainClassTransition} ${
@@ -908,11 +915,7 @@ export class MobHorizontalScroller {
      * @returns {void}
      */
     #updateShadow() {
-        if (!mq[this.#queryType](this.#breakpoint)) {
-            return;
-        }
-
-        if (!this.#shadows) return;
+        if (!mq[this.#queryType](this.#breakpoint) || !this.#shadows) return;
 
         for (const item of this.#shadows) {
             const percentrange = this.#percentRange / 100;
@@ -1145,7 +1148,7 @@ export class MobHorizontalScroller {
      * @type {(arg0: { destroyAll?: boolean }) => void}
      */
     #killScroller({ destroyAll = false }) {
-        if (!(this.#moduleisActive || destroyAll)) {
+        if (!(destroyAll || this.#moduleisActive)) {
             return;
         }
 
@@ -1166,59 +1169,54 @@ export class MobHorizontalScroller {
                 this.#row.style.transform = '';
             }
 
-            if (destroyAll && this.#mainContainer) {
-                if (this.#useDrag) this.#removeDragListener();
-
-                const styleDiv =
-                    this.#mainContainer.querySelector('.scroller-style');
-                if (styleDiv) styleDiv.remove();
-
-                /**
-                 * All element is null only on Destroy. Avoid to use union type with null.
-                 */
-
-                // @ts-ignore
-                this.#mainContainer = null;
-                // @ts-ignore
-                this.#trigger = null;
-                // @ts-ignore
-                this.#row = null;
-                // @ts-ignore
-                this.#columns = [];
-                // @ts-ignore
-                this.#shadows = [];
-                this.#afterInit = NOOP;
-                this.#afterRefresh = NOOP;
-                this.#onTick = NOOP;
-                this.#onEnter = NOOP;
-                this.#onEnterBack = NOOP;
-                this.#onLeave = NOOP;
-                this.#onLeaveBack = NOOP;
-                // @ts-ignore
-                this.#scrollTriggerInstance = null;
-                this.#moduleisActive = false;
-                this.#buttons = [];
-
-                // @ts-ignore
-                this.#mainContainer = null;
-                // @ts-ignore
-                this.#container = null;
-                // @ts-ignore
-                this.#trigger = null;
-                // @ts-ignore
-                this.#row = null;
-
-                MobCore.useNextTick(() => {
-                    this.#afterDestroy?.();
-                    this.#afterDestroy = NOOP;
-                    for (let element of this.#children) {
-                        element?.destroy?.();
-                        // @ts-ignore
-                        element = null;
-                    }
-                    this.#children = [];
-                });
+            if (!destroyAll || !this.#mainContainer) {
+                return;
             }
+
+            if (this.#useDrag) this.#removeDragListener();
+
+            const styleDiv =
+                this.#mainContainer.querySelector('.scroller-style');
+            if (styleDiv) styleDiv.remove();
+
+            /**
+             * All element is null only on Destroy. Avoid to use union type with null.
+             */
+
+            // @ts-ignore
+            this.#container = null;
+            // @ts-ignore
+            this.#mainContainer = null;
+            // @ts-ignore
+            this.#trigger = null;
+            // @ts-ignore
+            this.#row = null;
+            // @ts-ignore
+            this.#columns = [];
+            // @ts-ignore
+            this.#shadows = [];
+            this.#afterInit = NOOP;
+            this.#afterRefresh = NOOP;
+            this.#onTick = NOOP;
+            this.#onEnter = NOOP;
+            this.#onEnterBack = NOOP;
+            this.#onLeave = NOOP;
+            this.#onLeaveBack = NOOP;
+            // @ts-ignore
+            this.#scrollTriggerInstance = null;
+            this.#moduleisActive = false;
+            this.#buttons = [];
+
+            MobCore.useNextTick(() => {
+                this.#afterDestroy?.();
+                this.#afterDestroy = NOOP;
+                for (let element of this.#children) {
+                    element?.destroy?.();
+                    // @ts-ignore
+                    element = null;
+                }
+                this.#children = [];
+            });
         }, 3);
     }
 
@@ -1273,10 +1271,12 @@ export class MobHorizontalScroller {
         this.#scrollTriggerInstance?.stopMotion?.();
         this.#triggerTopPosition = offset(this.#trigger).top;
 
-        if (this.#moduleisActive) {
-            this.#scrollTriggerInstance?.refresh?.();
-            this.#refreshChildren();
+        if (!this.#moduleisActive) {
+            return;
         }
+
+        this.#scrollTriggerInstance?.refresh?.();
+        this.#refreshChildren();
     }
 
     /**

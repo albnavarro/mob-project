@@ -74,7 +74,7 @@ export class MobScrollerPin {
     #marker;
 
     /**
-     * @type {globalThis | HTMLElement}
+     * @type {typeof globalThis | HTMLElement}
      */
     #screen;
 
@@ -450,7 +450,9 @@ export class MobScrollerPin {
         if (!node) return;
 
         while (node !== null && node !== document) {
-            /** @type {Record<string, any>} */
+            /**
+            @type {Record<string, any>}
+            */
             const style = getComputedStyle(/** @type {Element} */ (node));
 
             if (
@@ -594,7 +596,9 @@ export class MobScrollerPin {
         MobCore.useFrame(() => {
             if (!this.#pin || !this.#collisionStyleProp) return;
 
-            /** @type{Record<string, any>} */
+            /**
+            @type{Record<string, any>}
+            */
             const style = this.#pin?.style ?? {};
             style[this.#collisionStyleProp] = `${this.#startFromTop}px`;
         });
@@ -914,39 +918,40 @@ export class MobScrollerPin {
         });
 
         this.#unsubscribeScroll = MobCore.useScroll(({ scrollY }) => {
-            if (!this.#isInizialized) return;
-
             if (
-                this.#screen !== globalThis &&
-                this.#screen !== document.documentElement
+                !this.#isInizialized ||
+                this.#screen === globalThis ||
+                this.#screen === document.documentElement
             ) {
-                if (
-                    this.#direction === MobScrollerConstant.DIRECTION_VERTICAL
-                ) {
-                    this.#refreshCollisionPoint();
-                }
-
-                const gap = scrollY - this.#prevscrollY;
-                this.#prevscrollY = scrollY;
-
-                if (this.#isInner && this.#pin && this.#spring) {
-                    const { verticalGap } = this.#spring.get();
-                    const translateValue = verticalGap - gap;
-
-                    /**
-                     * No need animation update data and apply style directly
-                     */
-                    this.#spring.setData({
-                        collision: 0,
-                        verticalGap: translateValue,
-                    });
-
-                    MobCore.useFrame(() => {
-                        if (this.#pin)
-                            this.#pin.style.transform = `translate(0px,${translateValue}px)`;
-                    });
-                }
+                return;
             }
+
+            if (this.#direction === MobScrollerConstant.DIRECTION_VERTICAL) {
+                this.#refreshCollisionPoint();
+            }
+
+            const gap = scrollY - this.#prevscrollY;
+            this.#prevscrollY = scrollY;
+
+            if (!this.#isInner || !this.#pin || !this.#spring) {
+                return;
+            }
+
+            const { verticalGap } = this.#spring.get();
+            const translateValue = verticalGap - gap;
+
+            /**
+             * No need animation update data and apply style directly
+             */
+            this.#spring.setData({
+                collision: 0,
+                verticalGap: translateValue,
+            });
+
+            MobCore.useFrame(() => {
+                if (this.#pin)
+                    this.#pin.style.transform = `translate(0px,${translateValue}px)`;
+            });
         });
     }
 
@@ -968,15 +973,17 @@ export class MobScrollerPin {
         this.#isInner = false;
         this.#isOver = false;
 
-        if (this.#pin && this.#wrapper) {
-            // @ts-ignore
-            this.#wrapper.parentNode?.insertBefore(this.#item, this.#wrapper);
-            this.#pin.remove();
-            this.#wrapper.remove();
-            this.#wrapper = undefined;
-            this.#pin = undefined;
-            this.#isInizialized = false;
+        if (!(this.#pin && this.#wrapper)) {
+            return;
         }
+
+        // @ts-ignore
+        this.#wrapper.parentNode?.insertBefore(this.#item, this.#wrapper);
+        this.#pin.remove();
+        this.#wrapper.remove();
+        this.#wrapper = undefined;
+        this.#pin = undefined;
+        this.#isInizialized = false;
     }
 
     /**
@@ -1021,11 +1028,11 @@ export class MobScrollerPin {
             ? this.#getAnticipateValueInverted(scrollTop, scrollDirection)
             : this.#getAnticipateValue(scrollTop, scrollDirection);
 
-        const bottomCondition = this.#invertSide
+        const shouldPlacebottom = this.#invertSide
             ? offsetTop < this.#start - anticipateBottom
             : offsetTop > this.#scrollerHeight - this.#start + anticipateBottom;
 
-        const innerCondition = this.#invertSide
+        const shouldPlaceinner = this.#invertSide
             ? offsetTop >= this.#start - anticipateInnerIn &&
               offsetTop <= this.#start + anticipateInnerOut + this.#end
             : offsetTop <=
@@ -1033,7 +1040,7 @@ export class MobScrollerPin {
               this.#scrollerHeight - offsetTop <=
                   this.#end + anticipateInnerOut + this.#start;
 
-        if (bottomCondition) {
+        if (shouldPlacebottom) {
             if (!this.#isUnder) {
                 /**
                  * Reset style
@@ -1045,7 +1052,7 @@ export class MobScrollerPin {
                 this.#isInner = false;
                 this.#isOver = false;
             }
-        } else if (innerCondition) {
+        } else if (shouldPlaceinner) {
             if (!this.#isInner) {
                 this.#setFixedPosition();
 

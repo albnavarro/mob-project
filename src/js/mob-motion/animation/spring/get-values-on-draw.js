@@ -31,13 +31,11 @@ export const springGetValuesOndraw = ({
 
         const isVelocity = Math.abs(newVelocity) <= 0.1;
         const isDisplacement =
-            tension === 0
-                ? true
-                : Math.abs(toValue - newCurrentValue) <= precision;
+            tension === 0 || Math.abs(toValue - newCurrentValue) <= precision;
 
-        const settled = isVelocity && isDisplacement;
+        const isSettled = isVelocity && isDisplacement;
 
-        if (settled) {
+        if (isSettled) {
             return {
                 ...item,
                 currentValue: toValue,

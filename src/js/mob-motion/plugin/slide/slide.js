@@ -2,7 +2,9 @@ import { MobCore } from '../../../mob-core/index.js';
 import { outerHeight } from '../../../mob-core/utils/index.js';
 import MobTimeTween from '../../animation/tween/mob-time-tween.js';
 
-/** @type {Map<HTMLElement, import('./type').MobSlide>} */
+/**
+@type {Map<HTMLElement, import('./type').MobSlide>}
+*/
 const slideItems = new Map();
 
 /**
@@ -66,8 +68,8 @@ export const MobSlide = (() => {
         /**
          * Check if target is already subscribed to slide utils
          */
-        const alreadySubscribe = slideItems.has(target);
-        if (alreadySubscribe) {
+        const isAlreadySubscribe = slideItems.has(target);
+        if (isAlreadySubscribe) {
             console.warn(`slide utils ${target} is alredysubscribed`);
             return () => {};
         }
@@ -117,14 +119,14 @@ export const MobSlide = (() => {
     const up = async (target) => {
         // @ts-ignore
         if (!isNode(target)) {
-            return new Promise((resolve) => resolve(true));
+            return true;
         }
 
         // Reject of target not exist in store
         const currentItem = slideItems.get(target);
         if (!currentItem) {
             console.warn('slide element not exist in slide store');
-            return new Promise((resolve) => resolve(true));
+            return true;
         }
 
         // height of item may be change once opened outside tween control
@@ -155,14 +157,14 @@ export const MobSlide = (() => {
      */
     const down = async (target) => {
         if (!isNode(target)) {
-            return new Promise((resolve) => resolve(true));
+            return true;
         }
 
         // Reject of target not exist in store
         const currentItem = slideItems.get(target);
         if (!currentItem) {
             console.warn('slide element not exist in slide store');
-            return new Promise((resolve) => resolve(true));
+            return true;
         }
 
         // @ts-ignore

@@ -4,7 +4,7 @@ import { debounceFuncion } from '../debounce.js';
 /**
  * @type {boolean}
  */
-let initialized = false;
+let isInitialized = false;
 
 /**
  * @type {Map<String, import('./type.js').HandleResizeCallback>}
@@ -36,7 +36,7 @@ function handler() {
     if (callbacks.size === 0) {
         globalThis.removeEventListener('resize', debouceFunctionReference);
 
-        initialized = false;
+        isInitialized = false;
         return;
     }
 
@@ -55,12 +55,12 @@ function handler() {
     /**
      * @type {boolean}
      */
-    const verticalResize = windowsHeight !== previousWindowHeight;
+    const isVerticalResize = windowsHeight !== previousWindowHeight;
 
     /**
      * @type {boolean}
      */
-    const horizontalResize = windowsWidth !== previousWindowWidth;
+    const isHorizontalResize = windowsWidth !== previousWindowWidth;
 
     /**
      * @type {number}
@@ -78,8 +78,8 @@ function handler() {
         windowsHeight,
         windowsWidth,
         documentHeight: document.documentElement.scrollHeight,
-        verticalResize,
-        horizontalResize,
+        verticalResize: isVerticalResize,
+        horizontalResize: isHorizontalResize,
     };
 
     // Fire end of resize
@@ -94,8 +94,8 @@ function handler() {
  * @returns {void}
  */
 function init() {
-    if (initialized) return;
-    initialized = true;
+    if (isInitialized) return;
+    isInitialized = true;
 
     previousWindowHeight = globalThis.window.innerHeight;
     previousWindowWidth = globalThis.window.innerWidth;
@@ -144,10 +144,12 @@ const addCallback = (cb) => {
     return () => {
         callbacks.delete(id);
 
-        if (callbacks.size === 0 && initialized) {
-            globalThis.removeEventListener('resize', debouceFunctionReference);
-            initialized = false;
+        if (!(isInitialized && callbacks.size === 0)) {
+            return;
         }
+
+        globalThis.removeEventListener('resize', debouceFunctionReference);
+        isInitialized = false;
     };
 };
 

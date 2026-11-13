@@ -6,7 +6,7 @@ import { handleScrollImmediate } from './handle-scroll-immediate.js';
 /**
  * @type {boolean}
  */
-let initialized = false;
+let isInitialized = false;
 
 /**
  * @type {Map<string, import('./type.js').HandleScrollCallback<import('./type.js').HandleScroll>>}
@@ -28,7 +28,7 @@ function handler(scrollData) {
     if (callbacks.size === 0) {
         unsubscribe();
 
-        initialized = false;
+        isInitialized = false;
         return;
     }
 
@@ -47,8 +47,8 @@ function handler(scrollData) {
  * @returns {void}
  */
 function init() {
-    if (initialized) return;
-    initialized = true;
+    if (isInitialized) return;
+    isInitialized = true;
 
     unsubscribe = handleScrollImmediate(handler);
 }
@@ -81,10 +81,12 @@ const addCallback = (cb) => {
     return () => {
         callbacks.delete(id);
 
-        if (callbacks.size === 0 && initialized) {
-            unsubscribe();
-            initialized = false;
+        if (!(isInitialized && callbacks.size === 0)) {
+            return;
         }
+
+        unsubscribe();
+        isInitialized = false;
     };
 };
 

@@ -12,26 +12,38 @@ import {
     UpdateMobPageScroll,
 } from '../page-scroll/page-scroller.js';
 
-/** @type {import('../../animation/tween/type.js').EaseTypes} */
+/**
+@type {import('../../animation/tween/type.js').EaseTypes}
+*/
 const defaultPreset = 'easeOutQuad';
 
-/** @type {MobTimeTween} */
+/**
+@type {MobTimeTween}
+*/
 const tween = new MobTimeTween({ ease: defaultPreset, data: { val: 0 } });
 
-/** @type {boolean} */
+/**
+@type {boolean}
+*/
 let isRunning = false;
 
-/** @type {boolean} */
-let overflow = false;
+/**
+@type {boolean}
+*/
+let shouldUseOverflow = false;
 
-/** @type{() => void} */
+/**
+@type{() => void}
+*/
 const onComplete = () => {
-    if (overflow) document.body.style.overflow = '';
+    if (shouldUseOverflow) document.body.style.overflow = '';
     tween?.updateEase?.(defaultPreset);
     UnFreezeAndUPdateMobPageScroll();
 };
 
-/** @type{() => void} */
+/**
+@type{() => void}
+*/
 const stopTween = () => {
     if (!isRunning) return;
     tween.stop();
@@ -119,7 +131,7 @@ export const MobBodyScroll = (() => {
             500
         );
 
-        overflow = valueIsBooleanAndReturnDefault(
+        shouldUseOverflow = valueIsBooleanAndReturnDefault(
             data?.overflow,
             'bodyScroll: overflow',
             false
@@ -133,7 +145,7 @@ export const MobBodyScroll = (() => {
             );
         }
 
-        if (overflow) document.body.style.overflow = 'hidden';
+        if (shouldUseOverflow) document.body.style.overflow = 'hidden';
 
         isRunning = true;
         FreezeMobPageScroll();

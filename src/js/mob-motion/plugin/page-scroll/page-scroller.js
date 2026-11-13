@@ -1,35 +1,53 @@
 import { MobMotionCore, MobTween } from '../..';
 import { MobCore } from '../../../mob-core';
 
-/** @type {number} */
+/**
+@type {number}
+*/
 let windowInnerheight = window.innerHeight;
 
-/** @type {number} */
+/**
+@type {number}
+*/
 let windowOffsetheight = document.documentElement.scrollHeight;
 
 let isActive = false;
 
-let usePrevent = true;
+let shouldUsePrevent = true;
 
-/** @type {number} */
+/**
+@type {number}
+*/
 let lastScrollValue = window.scrollY;
 
-/** @type {boolean} */
-let useNativeScroll = true;
+/**
+@type {boolean}
+*/
+let shouldUseNativeScroll = true;
 
-/** @type {boolean} */
+/**
+@type {boolean}
+*/
 let isFreezed = false;
 
-/** @type{() => void} */
+/**
+@type{() => void}
+*/
 let destroy = () => {};
 
-/** @type{() => void} */
+/**
+@type{() => void}
+*/
 let stop = () => {};
 
-/** @type{() => void} */
+/**
+@type{() => void}
+*/
 let update = () => {};
 
-/** @type {HTMLElement | undefined} */
+/**
+@type {HTMLElement | undefined}
+*/
 let rootElementToObserve;
 
 /**
@@ -57,7 +75,9 @@ const addWhellingClass = () => {
     document.body.classList.add('is-whelling');
 };
 
-/** @type {import('./type').MobPageScroller} */
+/**
+@type {import('./type').MobPageScroller}
+*/
 const MobPageScroller = ({ velocity, rootElement }) => {
     /**
      * Necessary.
@@ -114,11 +134,11 @@ const MobPageScroller = ({ velocity, rootElement }) => {
          * - Respect `usePrevent` so `disablePreventScroll()` can restore native scroll.
          * - Keep preventing even while freezed to block native wheel scroll.
          */
-        if (usePrevent) event.preventDefault();
+        if (shouldUsePrevent) event.preventDefault();
 
         if (isFreezed) return;
 
-        useNativeScroll = false;
+        shouldUseNativeScroll = false;
         addWhellingClass();
 
         const spinY = event.spinY ?? 0;
@@ -164,7 +184,7 @@ const MobPageScroller = ({ velocity, rootElement }) => {
      * - Normally this scroll is used when user use scrollbar.
      */
     const unsubscribeScroll = MobCore.useScroll(() => {
-        if (!useNativeScroll) {
+        if (!shouldUseNativeScroll) {
             return;
         }
 
@@ -194,7 +214,7 @@ const MobPageScroller = ({ velocity, rootElement }) => {
 
         lerp.stop();
         lastScrollValue = window.scrollY;
-        useNativeScroll = true;
+        shouldUseNativeScroll = true;
     });
 
     /**
@@ -216,7 +236,7 @@ const MobPageScroller = ({ velocity, rootElement }) => {
         destroy: () => {
             isActive = false;
             lastScrollValue = 0;
-            useNativeScroll = true;
+            shouldUseNativeScroll = true;
             isFreezed = false;
             removeWhellingClass();
 
@@ -256,7 +276,9 @@ const MobPageScroller = ({ velocity, rootElement }) => {
     };
 };
 
-/** @type{(arg0?: {velocity?: number, rootElement?: HTMLElement} ) => void} */
+/**
+@type{(arg0?: {velocity?: number, rootElement?: HTMLElement} ) => void}
+*/
 export const InitMobPageScroll = ({
     velocity = 100,
     rootElement = document.createElement('div'),
@@ -268,8 +290,8 @@ export const InitMobPageScroll = ({
     isFreezed = false;
     windowInnerheight = window.innerHeight;
     windowOffsetheight = document.documentElement.scrollHeight;
-    usePrevent = true;
-    useNativeScroll = false;
+    shouldUsePrevent = true;
+    shouldUseNativeScroll = false;
 
     ({ destroy, stop, update } = MobPageScroller({
         velocity,
@@ -341,7 +363,7 @@ export const DestroyMobPageScroll = () => {
  * @type{() => void}
  */
 export const enebalePreventScroll = () => {
-    usePrevent = true;
+    shouldUsePrevent = true;
 };
 
 /**
@@ -352,7 +374,7 @@ export const enebalePreventScroll = () => {
  * @type{() => void}
  */
 export const disablePreventScroll = () => {
-    usePrevent = false;
+    shouldUsePrevent = false;
 };
 
 /**

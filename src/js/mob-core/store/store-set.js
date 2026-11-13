@@ -72,7 +72,7 @@ const setProp = ({
     /**
      * Check if val is an Object
      */
-    if (storeType.isObject(val) && !isCustomObject) {
+    if (!isCustomObject && storeType.isObject(val)) {
         storeSetPropValWarning(prop, val, logStyle);
         return;
     }
@@ -80,7 +80,7 @@ const setProp = ({
     /**
      * Check if prop is an Object
      */
-    if (storeType.isObject(store[prop]) && !isCustomObject) {
+    if (!isCustomObject && storeType.isObject(store[prop])) {
         storeSetPropPropWarning(prop, logStyle);
         return;
     }
@@ -127,7 +127,7 @@ const setProp = ({
     /**
      * In strict mode return is prop is not valid
      */
-    if (strict[prop] === true && !isValidated && useStrict) return;
+    if (!isValidated && useStrict && strict[prop] === true) return;
 
     /**
      * Update validation array.
@@ -137,10 +137,10 @@ const setProp = ({
     /**
      * Check if last value is equal new value. if true and skipEqual is true for this prop return.
      */
-    const isEqual =
-        skipEqual[prop] === true
-            ? checkEquality(type[prop], oldVal, valueTransformed)
-            : false;
+    const isEqual = Boolean(
+        skipEqual[prop] === true &&
+        checkEquality(type[prop], oldVal, valueTransformed)
+    );
 
     if (isEqual && !initalizeStep) return;
 
@@ -157,23 +157,25 @@ const setProp = ({
     /**
      * Fire callback
      */
-    if (fireCallback && !initalizeStep) {
-        runCallbackQueqe({
-            watcherByProp,
-            prop,
-            newValue: valueTransformed,
-            oldValue: oldVal,
-            validationValue: validationStatusObject[prop],
-            instanceId,
-        });
+    if (!fireCallback || initalizeStep) {
+        return;
+    }
 
-        /**
-         * AddToComputedWaitLsit get and update map.
-         */
-        addToComputedWaitLsit({ instanceId, prop });
-        for (const id of bindInstanceBy) {
-            addToComputedWaitLsit({ instanceId: id, prop });
-        }
+    runCallbackQueqe({
+        watcherByProp,
+        prop,
+        newValue: valueTransformed,
+        oldValue: oldVal,
+        validationValue: validationStatusObject[prop],
+        instanceId,
+    });
+
+    /**
+     * AddToComputedWaitLsit get and update map.
+     */
+    addToComputedWaitLsit({ instanceId, prop });
+    for (const id of bindInstanceBy) {
+        addToComputedWaitLsit({ instanceId: id, prop });
     }
 };
 
@@ -301,7 +303,7 @@ const setObj = ({
             const [subProp, subVal] = item;
             const subValOld = store[prop][subProp];
 
-            return strict[prop][subProp] === true && useStrict
+            return useStrict && strict[prop][subProp] === true
                 ? {
                       strictCheck: fnValidate[prop][subProp]?.(
                           subVal,
@@ -316,8 +318,8 @@ const setObj = ({
     /**
      * If all Object prop fail strict check return
      */
-    const allStrictFail = strictObjectResult.length === 0;
-    if (allStrictFail) return;
+    const areStrictFailed = strictObjectResult.length === 0;
+    if (areStrictFailed) return;
 
     /**
      * Get new Object with only validate and strick passed
@@ -380,7 +382,7 @@ const setObj = ({
         (subProp) => skipEqual[prop][subProp] === true
     );
 
-    let allPropsDethIsValid = true;
+    let arePropsDepthValid = true;
 
     /**
      * - Depth check, skip seObject if depth is not respected and objecy is not ANY
@@ -390,25 +392,27 @@ const setObj = ({
         const isCustomObject = type[prop][key] === TYPE_IS_ANY;
         const dataDepth = maxDepth(value);
 
-        if (dataDepth > 1 && !isCustomObject) {
-            storeSetObjDepthWarning(prop, valueTransformed, logStyle);
-
-            /**
-             * First time value is checked ( initialize ) set validation to false if datadeph is wrong
-             */
-            validationStatusObject[prop][key] = false;
-
-            /**
-             * Skip setObject
-             */
-            allPropsDethIsValid = false;
+        if (isCustomObject || !(dataDepth > 1)) {
+            continue;
         }
+
+        storeSetObjDepthWarning(prop, valueTransformed, logStyle);
+
+        /**
+         * First time value is checked ( initialize ) set validation to false if datadeph is wrong
+         */
+        validationStatusObject[prop][key] = false;
+
+        /**
+         * Skip setObject
+         */
+        arePropsDepthValid = false;
     }
 
     /**
      * Persist validation status and exit if depth check failed
      */
-    if (!allPropsDethIsValid) {
+    if (!arePropsDepthValid) {
         updateMainMap(instanceId, { ...state, validationStatusObject });
         return;
     }
@@ -416,21 +420,17 @@ const setObj = ({
     /**
      * Check if all old props value is equal new props value.
      */
-    const prevValueIsEqualNew = shouldSkipEqual
-        ? Object.entries(newObjectValues).every(([key, value]) => {
-              return checkEquality(
-                  type[prop][key],
-                  oldObjectValues[key],
-                  value
-              );
-          })
-        : false;
+    const isPrevValueEqualNew =
+        shouldSkipEqual &&
+        Object.entries(newObjectValues).every(([key, value]) => {
+            return checkEquality(type[prop][key], oldObjectValues[key], value);
+        });
 
     /**
      * If shouldSkipEqual = true and previous object is equal new object return. If at least one modified property of
      * the object has skipEqual set to false then the entire object is considered mutated even if all values are equal
      */
-    if (prevValueIsEqualNew && !initalizeStep) return;
+    if (isPrevValueEqualNew && !initalizeStep) return;
 
     /**
      * Finally update Object.
@@ -442,23 +442,25 @@ const setObj = ({
      */
     updateMainMap(instanceId, { ...state, store, validationStatusObject });
 
-    if (fireCallback && !initalizeStep) {
-        runCallbackQueqe({
-            watcherByProp,
-            prop,
-            newValue: store[prop],
-            oldValue: oldObjectValues,
-            validationValue: validationStatusObject[prop],
-            instanceId,
-        });
+    if (!fireCallback || initalizeStep) {
+        return;
+    }
 
-        /**
-         * AddToComputedWaitLsit get and update map.
-         */
-        addToComputedWaitLsit({ instanceId, prop });
-        for (const id of bindInstanceBy) {
-            addToComputedWaitLsit({ instanceId: id, prop });
-        }
+    runCallbackQueqe({
+        watcherByProp,
+        prop,
+        newValue: store[prop],
+        oldValue: oldObjectValues,
+        validationValue: validationStatusObject[prop],
+        instanceId,
+    });
+
+    /**
+     * AddToComputedWaitLsit get and update map.
+     */
+    addToComputedWaitLsit({ instanceId, prop });
+    for (const id of bindInstanceBy) {
+        addToComputedWaitLsit({ instanceId: id, prop });
     }
 };
 
@@ -515,7 +517,7 @@ export const storeSetEntryPoint = ({
     /**
      * State is an Object
      */
-    if (storeType.isObject(previousValue) && !isCustomObject) {
+    if (!isCustomObject && storeType.isObject(previousValue)) {
         setObj({
             instanceId,
             prop,
@@ -547,12 +549,17 @@ export const storeSetEntryPoint = ({
  * @param {import('./type').MobStoreQuickSetEntryPoint} param
  * @returns {void}
  */
-export const storeQuickSetEntrypoint = ({ instanceId, prop, value }) => {
+export const storeQuickSetEntrypoint = ({
+    instanceId,
+    prop,
+    value,
+    fireComputed,
+    fireCallback,
+}) => {
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
 
-    const { store, watcherByProp } = state;
-
+    const { store, watcherByProp, bindInstanceBy } = state;
     if (!Object.hasOwn(store, prop)) return;
 
     /**
@@ -567,14 +574,28 @@ export const storeQuickSetEntrypoint = ({ instanceId, prop, value }) => {
 
     updateMainMap(instanceId, { ...state, store });
 
-    runCallbackQueqe({
-        watcherByProp,
-        prop,
-        newValue: value,
-        oldValue: oldVal,
-        validationValue: true,
-        instanceId,
-    });
+    if (fireCallback)
+        runCallbackQueqe({
+            watcherByProp,
+            prop,
+            newValue: value,
+            oldValue: oldVal,
+            validationValue: true,
+            instanceId,
+        });
+
+    /**
+     * Should use computed.
+     */
+    if (!fireComputed) return;
+
+    /**
+     * AddToComputedWaitLsit get and update map.
+     */
+    addToComputedWaitLsit({ instanceId, prop });
+    for (const id of bindInstanceBy) {
+        addToComputedWaitLsit({ instanceId: id, prop });
+    }
 };
 
 /**
@@ -609,18 +630,38 @@ const fireComputed = (instanceId) => {
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
 
-    const { computedPropsQueque, callbackComputed, store, bindInstance } =
-        state;
+    const {
+        computedPropsQueque,
+        computedByProp,
+        callbackComputed,
+        store,
+        bindInstance,
+    } = state;
 
     /**
      * Filter computed callback that has some prop changed as dependencies.
+     *
+     * - La chiave di computedByProp corrisponde alle propietá usate all' interno della callback dei computed.
+     * - Filtriamo i computed da aaggiornare controllando utilizzando solo quelli che hanno una `keys` tracciata in
+     *   computedPropsQueque.
      */
-    const computedFiltered = [...(callbackComputed ?? [])].filter(
-        ({ keys }) => {
-            return [...computedPropsQueque].find((current) => {
-                return keys.includes(current);
-            });
+    const computedToRun = new Set();
+
+    for (const prop of computedPropsQueque) {
+        const dependents = computedByProp.get(prop);
+
+        if (dependents) {
+            for (const computedProp of dependents) {
+                computedToRun.add(computedProp);
+            }
         }
+    }
+
+    /**
+     * Filtriamo da callbackComputed gli item che hanno un match cone computedToRun
+     */
+    const computedFiltered = [...(callbackComputed ?? [])].filter(({ prop }) =>
+        computedToRun.has(prop)
     );
 
     /**
@@ -696,9 +737,8 @@ export const addToComputedWaitLsit = ({ instanceId, prop }) => {
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
 
-    const { callbackComputed, computedPropsQueque, computedRunning } = state;
-
-    if (!callbackComputed || callbackComputed.size === 0) return;
+    const { computedPropsQueque, computedRunning, computedByProp } = state;
+    if (!computedByProp.has(prop)) return;
 
     /**
      * Update computedPropsQueque.
@@ -709,13 +749,13 @@ export const addToComputedWaitLsit = ({ instanceId, prop }) => {
         computedPropsQueque,
     });
 
-    if (!computedRunning) {
-        const state = getStateFromMainMap(instanceId);
-        if (!state) return;
+    if (computedRunning) return;
 
-        updateMainMap(instanceId, { ...state, computedRunning: true });
-        useNextLoop(() => fireComputed(instanceId));
-    }
+    const currentState = getStateFromMainMap(instanceId);
+    if (!currentState) return;
+
+    updateMainMap(instanceId, { ...currentState, computedRunning: true });
+    useNextLoop(() => fireComputed(instanceId));
 };
 
 /**
@@ -827,13 +867,28 @@ const storeComputedAction = ({ instanceId, prop, keys, fn }) => {
     const state = getStateFromMainMap(instanceId);
     if (!state) return;
 
-    const { callbackComputed } = state;
+    const { callbackComputed, computedByProp } = state;
 
     const hasCircular = hasCircularDependencies(prop, keys, callbackComputed);
 
-    if (keys.includes(prop) || hasCircular) {
+    if (hasCircular || keys.includes(prop)) {
         storeComputedKeyUsedWarning(keys, getLogStyle());
         return;
+    }
+
+    /**
+     * Per ogni key usata come dopendenza tracciamo la prop che il computed andrá a modificare.
+     *
+     * - Questo ci permetterá filtrare solo i computed da aggiornare senza dover filtrare da tutta la lista dei computed.
+     * - Key -> propietá usata all' interno della callback dei computed.
+     * - Values -> propietá che il compured andrá ad aggiornare.
+     */
+    for (const key of keys) {
+        if (!computedByProp.has(key)) {
+            computedByProp.set(key, new Set());
+        }
+
+        computedByProp.get(key)?.add(prop);
     }
 
     callbackComputed.add({
@@ -845,6 +900,7 @@ const storeComputedAction = ({ instanceId, prop, keys, fn }) => {
     updateMainMap(instanceId, {
         ...state,
         callbackComputed,
+        computedByProp,
     });
 };
 

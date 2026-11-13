@@ -22,7 +22,7 @@ const firstRunDuration = 2000;
 /**
  * @type {boolean}
  */
-let frameIsRuning = false;
+let isFrameRuning = false;
 
 /**
  * @type {import('./type.js').HandleFrameArray}
@@ -104,38 +104,38 @@ let currentFrame = 0;
 /**
  * @type {boolean}
  */
-let mustMakeSomethingIsActive = false;
+let requiresMakeSomethingState = false;
 
 /**
  * @type {boolean}
  */
-let shouldMakeSomethingIsActive = false;
+let shouldMakeSomethingState = false;
 
 /**
  * Check if frame dropped a lot.
  *
  * @returns {boolean}
  */
-const mustMakeSomethingCheck = () => fps < (maxFps / 5) * 3;
+const requiresMakeSomethingInstant = () => fps < (maxFps / 5) * 3;
 
 /**
  * @returns {boolean} Check
  *
  *   If frame dropped medium.
  */
-const shouldMakeSomethingCheck = () => fps < (maxFps / 5) * 4;
+const shouldMakeSomethingInstant = () => fps < (maxFps / 5) * 4;
 
 /**
  * If frame dropper for X seconds mustMakeSomethingIsActive = true
  *
  * @returns {void}
  */
-const mustMakeSomethingStart = () => {
-    if (!mustMakeSomethingCheck() || mustMakeSomethingIsActive) return;
+const startRequiresMakeSomething = () => {
+    if (requiresMakeSomethingState || !requiresMakeSomethingInstant()) return;
 
-    mustMakeSomethingIsActive = true;
+    requiresMakeSomethingState = true;
     setTimeout(() => {
-        mustMakeSomethingIsActive = false;
+        requiresMakeSomethingState = false;
     }, 4000);
 };
 
@@ -144,12 +144,12 @@ const mustMakeSomethingStart = () => {
  *
  * @returns {void}
  */
-const shouldMakeSomethingStart = () => {
-    if (!shouldMakeSomethingCheck() || shouldMakeSomethingIsActive) return;
+const startShouldMakeSomething = () => {
+    if (shouldMakeSomethingState || !shouldMakeSomethingInstant()) return;
 
-    shouldMakeSomethingIsActive = true;
+    shouldMakeSomethingState = true;
     setTimeout(() => {
-        shouldMakeSomethingIsActive = false;
+        shouldMakeSomethingState = false;
     }, 4000);
 };
 
@@ -188,10 +188,8 @@ const nextTickFn = () => {
      * Get next callback
      */
     const nextFrames = handleNextFrame.get();
-    if (nextFrames.length > 0) {
-        for (const nextFrame of nextFrames) {
-            callback.push(nextFrame);
-        }
+    for (const nextFrame of nextFrames) {
+        callback.push(nextFrame);
     }
 
     /**
@@ -201,7 +199,7 @@ const nextTickFn = () => {
     /**
      * RequestAnimationFrame is ended, ready for another
      */
-    frameIsRuning = false;
+    isFrameRuning = false;
 
     if (
         callback.length > 0 ||
@@ -288,7 +286,7 @@ const render = (timestamp) => {
      * - Condizione time > fpsPrevTime + 1000 garantisce timeDelta > 1000,
      * - Quindi divisione sempre sicura.
      */
-    if (time > fpsPrevTime + 1000 && !isStopped) {
+    if (!isStopped && time > fpsPrevTime + 1000) {
         /**
          * Calc fps Set fps when stable after 2 seconds otherwise use instantFps
          */
@@ -308,12 +306,12 @@ const render = (timestamp) => {
     /**
      * Start frame check for mustMakeSomething methods.
      */
-    mustMakeSomethingStart();
+    startRequiresMakeSomething();
 
     /**
      * Start frame check for shouldMakeSomething methods.
      */
-    shouldMakeSomethingStart();
+    startShouldMakeSomething();
 
     /**
      * Fire callbnack
@@ -357,7 +355,7 @@ const render = (timestamp) => {
  * @returns {void}
  */
 const initFrame = () => {
-    if (frameIsRuning) return;
+    if (isFrameRuning) return;
 
     if (typeof globalThis === 'undefined') {
         setTimeout(() => render(getTime()), defaultTimestep);
@@ -365,7 +363,7 @@ const initFrame = () => {
         requestAnimationFrame(render);
     }
 
-    frameIsRuning = true;
+    isFrameRuning = true;
 };
 
 /**
@@ -403,14 +401,14 @@ export const handleFrame = (() => {
      *
      * @returns {boolean}
      */
-    const mustMakeSomething = () => mustMakeSomethingIsActive;
+    const mustMakeSomething = () => requiresMakeSomethingState; // eslint-disable-line unicorn/consistent-boolean-name -- public MobCore API name
 
     /**
      * Return the mustMakeSomethingIsActive status. If frame dropped the value is true for X seconds.
      *
      * @returns {boolean}
      */
-    const shouldMakeSomething = () => shouldMakeSomethingIsActive;
+    const shouldMakeSomething = () => shouldMakeSomethingState;
 
     /**
      * Add callback

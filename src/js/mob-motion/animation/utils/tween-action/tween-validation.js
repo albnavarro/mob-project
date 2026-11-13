@@ -75,8 +75,8 @@ import {
     arrayWarning,
 } from '../warning';
 import {
-    checkIfIsOnlyNumber,
-    checkIfIsOnlyNumberPositiveNegative,
+    isOnlyNumberCheck,
+    isOnlyNumberPositiveNegativeCheck,
     exactMatchInsesitiveNumberPropArray,
 } from '../regex-validation';
 import { getPropiertiesValueFromConstant } from '../../scroller/get-constant-from-regex.js';
@@ -214,11 +214,10 @@ export const validateStaggerFrom = (from) => {
     ];
 
     // @ts-ignore
-    const fromIsAValidString = fromList.includes(from);
-    const fromIsANumber = MobCore.checkType(Number, from);
-    const fromIsAValidObject = MobCore.checkType(Object, from);
-    const fromIsValid =
-        fromIsAValidString || fromIsANumber || fromIsAValidObject;
+    const isFromValidString = fromList.includes(from);
+    const isFromNumber = MobCore.checkType(Number, from);
+    const isFromValidObject = MobCore.checkType(Object, from);
+    const fromIsValid = isFromValidString || isFromNumber || isFromValidObject;
     if (!fromIsValid) staggerFromGenericWarning(from);
 
     return fromIsValid;
@@ -246,10 +245,10 @@ export const validateStaggerDirection = (direction) => {
 
     const directionList = [DIRECTION_RADIAL, DIRECTION_ROW, DIRECTION_COL];
 
-    const directionisValid = directionList.includes(direction);
-    if (!directionisValid) staggerGridDirectionWarning();
+    const isDirectionValid = directionList.includes(direction);
+    if (!isDirectionValid) staggerGridDirectionWarning();
 
-    return directionisValid;
+    return isDirectionValid;
 };
 
 /**
@@ -468,6 +467,7 @@ export const durationIsNumberOrFunctionIsValid = (duration) => {
     return isValid ? durationResult : handleSetUp.get('tween').duration;
 };
 
+/* eslint-disable unicorn/consistent-boolean-name -- raw input to validate, not guaranteed boolean */
 /**
  * Check if value is Boolan and true
  *
@@ -478,9 +478,11 @@ export const valueIsBooleanAndTrue = (value, label) => {
     const isValid = MobCore.checkType(Boolean, value);
     if (!isValid && value) booleanWarning(value, label);
 
-    return isValid && value === true;
+    return isValid && value;
 };
+/* eslint-enable unicorn/consistent-boolean-name */
 
+/* eslint-disable unicorn/consistent-boolean-name -- keep same signature as sibling valueIs*AndReturnDefault helpers */
 /**
  * Check if value is Boolan and reteurn Default
  *
@@ -496,6 +498,7 @@ export const valueIsBooleanAndReturnDefault = (value, label, defaultValue) => {
     // @ts-ignore
     return isValid ? value : defaultValue;
 };
+/* eslint-enable unicorn/consistent-boolean-name */
 
 /**
  * Check if value is String and return default
@@ -706,20 +709,20 @@ export const timelineSetTweenLabelIsValid = (label) => {
 /**
  * Check if value is a valid Element and return element|window|element
  *
- * @param {string | HTMLElement | globalThis | undefined} element
- * @param {boolean} returnWindow
+ * @param {string | HTMLElement | typeof globalThis | undefined} element
+ * @param {boolean} shouldReturnWindow
  * @returns {HTMLElement}
  */
 export const domNodeIsValidAndReturnElOrWin = (
     element,
-    returnWindow = false
+    shouldReturnWindow = false
 ) => {
     const isNode = MobCore.checkType(Element, element);
     // @ts-ignore
     const realEl = isNode ? element : document.querySelector(element);
 
     // @ts-ignore
-    return returnWindow
+    return shouldReturnWindow
         ? /** @type {HTMLElement} */ (realEl ?? globalThis)
         : /** @type {HTMLElement} */ (realEl ?? document.createElement('div'));
 };
@@ -933,7 +936,7 @@ export const scrollerRangeIsValid = (value, type) => {
     const parsedValue = () => {
         if (type === MobScrollerConstant.TYPE_PARALLAX) {
             // @ts-ignore
-            const isOnlyNumber = checkIfIsOnlyNumber(value);
+            const isOnlyNumber = isOnlyNumberCheck(value);
             const isValid =
                 MobCore.checkType(Number, Number(value)) &&
                 isOnlyNumber &&
@@ -1060,7 +1063,7 @@ export const scrollerPropiertiesIsValid = (
     /**
      * Inside Parallax sequencer is not allowed So return verticasl props
      */
-    const notParallaxTweenInsideParallax =
+    const isNotParallaxTweenInsideParallax =
         type === MobScrollerConstant.TYPE_PARALLAX &&
         value === MobScrollerConstant.PROP_TWEEN &&
         !tweenIsParallaxTween;
@@ -1084,8 +1087,8 @@ export const scrollerPropiertiesIsValid = (
     )
         scrollerUseTweenButNotProsDefinedWarning();
 
-    if (notParallaxTweenInsideParallax) scrollerUseSequencerWarining();
-    const valueParsed = notParallaxTweenInsideParallax
+    if (isNotParallaxTweenInsideParallax) scrollerUseSequencerWarining();
+    const valueParsed = isNotParallaxTweenInsideParallax
         ? MobScrollerConstant.PROP_VERTICAL
         : value;
 
@@ -1256,7 +1259,7 @@ export const checkStringRangeOnPropierties = (value, properties) => {
             MobScrollerConstant.PROP_SCALE_Y,
         ].includes(properties)
     ) {
-        const isValid = checkIfIsOnlyNumberPositiveNegative(value);
+        const isValid = isOnlyNumberPositiveNegativeCheck(value);
         if (!isValid) scrollTriggerRangeScaleWarning(value, properties);
         return isValid ? value : '0';
     }
@@ -1264,7 +1267,7 @@ export const checkStringRangeOnPropierties = (value, properties) => {
     /**
      * Other props without unit misure Only Number
      */
-    const isValid = checkIfIsOnlyNumberPositiveNegative(value);
+    const isValid = isOnlyNumberPositiveNegativeCheck(value);
     if (!isValid) scrollTriggerCustomRangeWarning(properties);
 
     return isValid ? value : '0';
