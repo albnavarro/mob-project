@@ -70,6 +70,14 @@ export const storeEmitEntryPoint = ({ instanceId, prop }) => {
         }) ?? '';
 
     /**
+     * Prop non presente né nello store né negli store collegati.
+     */
+    if (!currentBindId) {
+        storeEmitWarning(prop, getLogStyle());
+        return;
+    }
+
+    /**
      * StoreEmit get and update map.
      */
     storeEmit({ instanceId: currentBindId, prop });
@@ -132,6 +140,14 @@ export const storeEmitAsyncEntryPoint = async ({ instanceId, prop }) => {
             const store = storeMap.get(id)?.store;
             return store && Object.hasOwn(store, prop);
         }) ?? '';
+
+    /**
+     * Prop non presente né nello store né negli store collegati.
+     */
+    if (!currentBindId) {
+        storeEmitWarning(prop, getLogStyle());
+        return { success: false };
+    }
 
     return storeEmitAsync({
         instanceId: currentBindId,

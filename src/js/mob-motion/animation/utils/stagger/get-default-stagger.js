@@ -188,7 +188,7 @@ const getStaggerIndex = (index, arraylenght, stagger, randomChoice = []) => {
                 return {
                     index: index,
                     // @ts-ignore
-                    frame: (index - half) * each,
+                    frame: (index - half) * eachByFps,
                 };
             }
 
@@ -198,7 +198,7 @@ const getStaggerIndex = (index, arraylenght, stagger, randomChoice = []) => {
                 return {
                     index: index,
                     // @ts-ignore
-                    frame: (half - index) * each,
+                    frame: (half - index) * eachByFps,
                 };
             }
 
@@ -287,13 +287,20 @@ export const getDefaultStagger = ({
     const chunked = sliceIntoChunks(staggerArray, chunksize);
     const firstChunk = chunked[0];
 
+    /**
+     * Random frames must use the same fps-scaled each as the other `from` values.
+     */
+    const eachByFps = getEachByFps(stagger.each);
+
     // Get First row stagger
     for (const [i, item] of firstChunk.entries()) {
         const { index, frame } = getStaggerIndex(
             i,
             chunked[0].length,
             stagger,
-            getRandomChoice(firstChunk, stagger.each, i)
+            stagger.from === STAGGER_RANDOM
+                ? getRandomChoice(firstChunk, eachByFps, i)
+                : []
         );
 
         item.index = index;

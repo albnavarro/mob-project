@@ -164,27 +164,49 @@ export const setStagger = ({
     slowlestStagger,
     fastestStagger,
 }) => {
+    /**
+     * OnComplete callbacks are per element (paired by index with subscribers) only when there is one for each
+     * subscriber. Otherwise they are not paired: they all fire at the end of the animation, as without stagger.
+     */
+    const isOnCompletePerElement = arrayOnStop.length === arrayDefault.length;
+
     const result =
         stagger?.grid?.direction === DIRECTION_RADIAL
             ? getRadial({
                   arrayDefault,
-                  arrayOnStop,
+                  arrayOnStop: isOnCompletePerElement ? arrayOnStop : [],
                   stagger,
                   slowlestStagger,
                   fastestStagger,
               })
             : getDefault({
                   arrayDefault,
-                  arrayOnStop,
+                  arrayOnStop: isOnCompletePerElement ? arrayOnStop : [],
                   stagger,
                   slowlestStagger,
                   fastestStagger,
               });
 
     const staggerArray = result.staggerArray;
-    const staggerArrayOnComplete = result.staggerArrayOnComplete;
     const fastestStaggerUpdated = result.fastestStagger;
     const slowlestStaggerUpdated = result.slowlestStagger;
+
+    /**
+     * Not paired: every callback takes the frame where the animation is considered completed (the Promise
+     * resolves): the slowest element with waitComplete, the fastest otherwise. They fire one frame later, as without
+     * stagger.
+     */
+    const staggerArrayOnComplete = isOnCompletePerElement
+        ? result.staggerArrayOnComplete
+        : arrayOnStop.map((item) => {
+              const { index, frame } = stagger.waitComplete
+                  ? slowlestStaggerUpdated
+                  : fastestStaggerUpdated;
+
+              item.index = index;
+              item.frame = frame;
+              return item;
+          });
 
     return {
         staggerArray,

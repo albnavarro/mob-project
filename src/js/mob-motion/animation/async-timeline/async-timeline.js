@@ -158,6 +158,19 @@ export default class MobAsyncTimeline {
     #activetweenCounter;
 
     /**
+     * Last step that used each tween ( id from #claimCounter ). A tween whose delay outlasts its group ( Promise.race )
+     * starts late only if no later step used the same tween in the meantime.
+     *
+     * @type {WeakMap<object, number>}
+     */
+    #tweenClaims;
+
+    /**
+     * @type {number}
+     */
+    #claimCounter;
+
+    /**
      * @type {boolean}
      */
     #autoSetIsJustCreated;
@@ -319,6 +332,8 @@ export default class MobAsyncTimeline {
         this.#isStopped = true;
         this.#sessionId = 0;
         this.#activetweenCounter = 0;
+        this.#tweenClaims = new WeakMap();
+        this.#claimCounter = 0;
         this.#autoSetIsJustCreated = false;
         this.#noopSentinelsAdded = false;
         this.#fpsIsInLoading = false;
@@ -635,6 +650,12 @@ export default class MobAsyncTimeline {
                 },
             };
 
+            /**
+             * This step uses the tween: a late tween of a previous group must not override it.
+             */
+            const claimId = ++this.#claimCounter;
+            if (tween) this.#tweenClaims.set(tween, claimId);
+
             return new Promise((mainResolve, mainReject) => {
                 const delay = isImmediate ? false : tweenProps?.delay;
                 const previousSessionId = this.#sessionId;
@@ -645,6 +666,7 @@ export default class MobAsyncTimeline {
                 if (delay) {
                     const start = MobCore.getTime();
                     const groupIndex = this.#currentIndex;
+                    const isReverse = this.#isReverse;
 
                     requestAnimationFrame(() => {
                         this.#loopOnDelay({
@@ -653,6 +675,8 @@ export default class MobAsyncTimeline {
                             lastFrameTime: start,
                             delay,
                             groupIndex,
+                            claimId,
+                            isReverse,
                             mainReject,
                             mainResolve,
                             previousSessionId,
@@ -877,6 +901,8 @@ export default class MobAsyncTimeline {
      * @param {number} param0.lastFrameTime
      * @param {number} param0.delay
      * @param {number} param0.groupIndex
+     * @param {number} param0.claimId
+     * @param {boolean} param0.isReverse
      * @param {(value: any) => void} param0.mainReject
      * @param {(value: any) => void} param0.mainResolve
      * @param {number} param0.previousSessionId
@@ -890,6 +916,8 @@ export default class MobAsyncTimeline {
         lastFrameTime,
         delay,
         groupIndex,
+        claimId,
+        isReverse,
         mainReject,
         mainResolve,
         previousSessionId,
@@ -931,15 +959,22 @@ export default class MobAsyncTimeline {
             this.#isReverseNext
         ) {
             /**
-             * Promise.race issue: con un delay troppo lungo un tween può tentare di partire dopo che il proprio gruppo
-             * è già stato risolto e la timeline è avanzata nello step successivo.
+             * Delay longer than the group ( Promise.race, waitComplete: false ): the group is resolved and the timeline
+             * already moved on. The tween still starts ( it outlasts the group, like the other tweens of a race group
+             * ), unless starting it would conflict with the timeline:
              *
-             * Eseguire lo step a questo punto farebbe partire l'azione del gruppo precedente nel contesto del nuovo
-             * gruppo, inquinando lo stato. Abortiamo silenziosamente.
+             * - A later step used the same tween: the late action would override it.
+             * - The direction changed ( yoyo, reverseNext ): the late action belongs to the other direction.
+             *
+             * Stop / new play are rejected by resolveTweenPromise ( sessionId ). Same rule with or without freeMode.
              */
-            const currentIndex = this.#currentIndex;
-            const isLate = currentIndex !== groupIndex;
-            if (isLate) {
+            const isLate = this.#currentIndex !== groupIndex;
+            const isOverridden =
+                Boolean(tween) && this.#tweenClaims.get(tween) !== claimId;
+            const directionChanged =
+                this.#isReverse !== isReverse || this.#isReverseNext;
+
+            if (isLate && (isOverridden || directionChanged)) {
                 mainReject?.({ reason: 'delay overrun' });
                 return;
             }
@@ -975,6 +1010,8 @@ export default class MobAsyncTimeline {
                 lastFrameTime: current,
                 delay,
                 groupIndex,
+                claimId,
+                isReverse,
                 mainReject,
                 mainResolve,
                 previousSessionId,
@@ -1249,6 +1286,16 @@ export default class MobAsyncTimeline {
          * Sentinella finale (indice length - 1)
          */
         this.#tweenList.push([{ group: undefined, data: createNoop() }]);
+    }
+
+    /**
+     * True if the session started with `sessionId` is still running: no stop() and no new play since.
+     *
+     * @param {number} sessionId
+     * @returns {boolean}
+     */
+    #isSessionActive(sessionId) {
+        return !this.#isStopped && sessionId === this.#sessionId;
     }
 
     /**
@@ -1850,6 +1897,7 @@ export default class MobAsyncTimeline {
                  * Timeline is already stopped at the top of the method. Start new playing session.
                  */
                 this.#transitionToPlaying();
+                const sessionId = this.#sessionId;
 
                 /**
                  * Normalize this.#isReverse status.
@@ -1860,6 +1908,15 @@ export default class MobAsyncTimeline {
                  * Run one frame after stop to avoid overlap with promise resolve/reject
                  */
                 MobCore.useFrameIndex(() => {
+                    /**
+                     * Stopped or replaced by a new play during this frame: the promise was not yet the current one, so
+                     * stop() could not reject it.
+                     */
+                    if (!this.#isSessionActive(sessionId)) {
+                        reject(MobCore.ANIMATION_STOP_REJECT);
+                        return;
+                    }
+
                     // Set current promise action after stop so is not fired in stop method
                     this.#currentReject = reject;
                     this.#currentResolve = resolve;
@@ -1875,15 +1932,28 @@ export default class MobAsyncTimeline {
 
             /**
              * RUN No free mode
+             *
+             * Resolve/reject of play() are passed to playReverse ( same as playFrom ): during the initial phase they are
+             * the current promise, so a stop() or a new play() rejects this promise. playReverse's own promise is never
+             * used ( it used to be the current one, rejected by the stop() below: unhandled rejection on every play ).
              */
             this.playReverse({
                 forceYoYo: false,
+                resolve,
+                reject,
                 callback: async () => {
                     /**
                      * Need to reset current data after reverse() of tween so use stop() this.#currentIndex is updated
                      * in this.stop() function
+                     *
+                     * Detach the promise of play() so this internal stop() does not reject it, then attach it again
+                     * before the await: a stop() or a new play() while the tweens are set rejects it.
                      */
+                    this.#currentReject = undefined;
+                    this.#currentResolve = undefined;
                     this.stop();
+                    this.#currentReject = reject;
+                    this.#currentResolve = resolve;
                     this.#transitionToPlaying();
 
                     /*
@@ -1899,9 +1969,11 @@ export default class MobAsyncTimeline {
                     try {
                         await Promise.all(tweenPromises);
 
-                        // Set current promise action after stop so is not fired in stop method
-                        this.#currentReject = reject;
-                        this.#currentResolve = resolve;
+                        /**
+                         * Stopped ( or replaced by a new play ) while the tweens were set: promise already rejected.
+                         */
+                        if (this.#currentReject !== reject) return;
+
                         this.#run();
                     } catch {
                         /**
@@ -1996,11 +2068,21 @@ export default class MobAsyncTimeline {
              * When play reverse first loop is virtual So decrement the loop number by 1
              */
             this.#loopCounter--;
+            const sessionId = this.#sessionId;
 
             /*
              * Run one frame after stop to avoid overlap with promise resolve/reject
              */
             MobCore.useFrameIndex(() => {
+                /**
+                 * Stopped or replaced by a new play during this frame: the promise was not yet the current one, so
+                 * stop() could not reject it ( it used to stay pending forever ).
+                 */
+                if (!this.#isSessionActive(sessionId)) {
+                    currentReject(MobCore.ANIMATION_STOP_REJECT);
+                    return;
+                }
+
                 // Set current promise action after stop so is not fired in stop method
                 this.#currentResolve = currentResolve;
                 this.#currentReject = currentReject;

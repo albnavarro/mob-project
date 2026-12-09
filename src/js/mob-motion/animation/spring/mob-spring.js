@@ -413,7 +413,7 @@ export default class MobSpring {
     /**
      * @type {import('../../utils/type.js').DoAction<import('./type.js').SpringActions>} obj To Values
      */
-    async #doAction(newObjectParsed, newObjectRaw, spacialProps = {}) {
+    #doAction(newObjectParsed, newObjectRaw, spacialProps = {}) {
         this.#values = mergeArray(newObjectParsed, this.#values);
 
         const { reverse, immediate } = this.#mergeProps(spacialProps);
@@ -433,36 +433,34 @@ export default class MobSpring {
          * Execute immediate if settled and exit.
          */
         if (valueIsBooleanAndTrue(immediate, 'immediate ')) {
+            /**
+             * Immediate arrival at the target: the active run ends and its Promise resolves (it is not an explicit stop).
+             */
+            const resolve = this.#currentResolve;
+            this.#currentPromise = undefined;
+            this.#currentReject = undefined;
+            this.#currentResolve = undefined;
             if (this.#isRunning) this.stop({ updateValues: false });
             this.#values = setFromCurrentByTo(this.#values);
-            return;
+            resolve?.();
+            return Promise.resolve();
         }
 
         /**
-         * Condition to create promise. Promise is created first time. If is calling when isRunning reject, so only one
-         * promise is resolved. this.#currentPromise is necessary to avoid wrong fps calculation ( async stagger
-         * function ).
+         * The Promise is created by the first call of a run. this.#currentPromise is necessary to avoid wrong fps calculation ( async stagger function ).
          */
         const shouldInitializeRAF = !this.#isRunning && !this.#currentPromise;
 
-        /**
-         * Avery time is called while is running return the previous promise.
-         */
         if (shouldInitializeRAF) {
             this.#currentPromise = new Promise((resolve, reject) => {
                 this.#startRaf(resolve, reject);
             });
         }
 
-        if (shouldInitializeRAF && this.#currentPromise) {
-            return this.#currentPromise;
-        }
-
-        try {
-            await Promise.reject(MobCore.ANIMATION_STOP_REJECT);
-        } catch {
-            // Intentionally ignored: animation already running, request discarded
-        }
+        /**
+         * One Promise per run: calls made while the run is active update the target and return the same Promise, which resolves on arrival and is rejected only by an explicit stop.
+         */
+        return this.#currentPromise ?? Promise.resolve();
     }
 
     /**
@@ -562,6 +560,12 @@ export default class MobSpring {
             this.#fpsInLoading = true;
             await this.#inzializeStagger();
             this.#fpsInLoading = false;
+
+            /**
+             * While waiting for the fps the run was closed (stop, destroy, immediate) and no new call opened another
+             * one: do not start.
+             */
+            if (!this.#currentPromise) return;
         }
 
         /**

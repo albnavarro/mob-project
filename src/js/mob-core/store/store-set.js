@@ -392,7 +392,12 @@ const setObj = ({
         const isCustomObject = type[prop][key] === TYPE_IS_ANY;
         const dataDepth = maxDepth(value);
 
-        if (isCustomObject || !(dataDepth > 1)) {
+        /**
+         * Un gruppo ha al massimo due livelli (prop dello store + chiavi del gruppo): qualunque oggetto semplice come
+         * valore di una chiave non `any` è già il terzo livello (`maxDepth` conta solo oggetti semplici, gli array
+         * restano ammessi).
+         */
+        if (isCustomObject || dataDepth === 0) {
             continue;
         }
 

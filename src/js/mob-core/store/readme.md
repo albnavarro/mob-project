@@ -32,12 +32,17 @@ export const useNextLoop = (fn) => {
 
     if (setTimeOutQueque.size === 1) {
         setTimeout(() => {
-            setTimeOutQueque.forEach((fn) => {
-                fn();
-            });
-
+            /**
+             * Work on a copy of the queue, cleared before running it:
+             * a useNextLoop called inside a callback goes to the next loop.
+             */
+            const current = [...setTimeOutQueque];
             setTimeOutQueque.clear();
-        });
+
+            for (const fn of current) {
+                fn();
+            }
+        }, 0);
     }
 };
 ```
@@ -98,7 +103,10 @@ One of the advantages of this approach is the ability to use `set` or `update` t
 
 In this case, after the definition it will no longer be possible to add new properties; to add new properties dynamically use any
 
-When using a `controlled object` but nesting it more than two levels deep, the data will be added to the store, but its validation status will automatically be set to false.
+When using a `controlled object` but nesting it more than two levels deep (any plain object as the value of a
+property of the group, unless the property is `any`), a warning is logged and its validation status is set to
+false: at definition the data is still added to the store, with `set`/`update` the new value is rejected and the
+previous one is kept. Arrays are allowed.
 
 ```JavaScript
 import { MobCore } from '@mobCore';
@@ -178,7 +186,8 @@ The `object` type has been intentionally omitted. Please refer to the `default c
 
 ### \_\_transform
 
-Transformation function that processes values before validation.
+Transformation function `(value, previousValue)` that processes values before type check and validation.
+It is not applied to the initial `__value`.
 
 ### \_\_validate
 
@@ -193,6 +202,7 @@ Default: `true`.
 ### \_\_strict
 
 When true, the validation function acts as a blocker - the property updates only if validation succeeds.
+The initial `__value` is always set: if it fails validation, only a warning is logged.
 Default: `false`.
 
 ## Typescript support:
@@ -428,7 +438,8 @@ myStore.update('myObject', (obj) => {
 **Update options**
 
 - `emit`: Modifies data without triggering reactions (no callbacks fired), with `false` relate computed will not trigger.
-- `clone`: Creates a copy of original data. Default: `false`.
+- `clone`: Passes the callback a **shallow** copy of the current value (`Map`, `Set`, object, array): top-level
+  mutations do not touch the original, nested objects are still shared. Default: `false`.
 
 ```JavaScript
 import { MobCore } from '@mobCore';
@@ -546,7 +557,7 @@ unsubscribe();
 **Watch options**
 
 - `wait`: Defers callback execution until the current JavaScript event loop completes, using the latest value. Only effective when emit-async is not used. Default: `false`.
-- `immediate`: Triggers the initial callback immediately on subscription. Default: `false`.
+- `immediate`: Triggers the initial callback with the current value right after subscription, at the end of the current JavaScript event loop (it performs an `emit` of the prop, so every watcher of the prop is fired, not only the new one). Default: `false`.
 
 ```JavaScript
 const unsubscribe = myStore.watch(
@@ -623,8 +634,8 @@ myStore.watch('prop', async (value) => {
     console.log(valueParsed);
 });
 
-myStore.set('myProp', 'test', { emit: false });
-await myStore.emitAsync('myProp');
+myStore.set('prop', 'test', { emit: false });
+await myStore.emitAsync('prop');
 ```
 
 **With proxi**
@@ -632,14 +643,15 @@ await myStore.emitAsync('myProp');
 Using proxy vs object key access:
 
 ```JavaScript
-await myStore.emitAsync(() => proxi.myProp);
+await myStore.emitAsync(() => proxi.prop);
 ```
 
 ### Computed
 
 Computed properties automatically update when their dependencies (store properties) change. These values are recalculated in the JavaScript event loop. Key behaviors:
 Batch processing: Multiple dependency changes trigger a single recomputation
-Initial values are determined during initialization using current dependency states
+Initial values are determined during initialization using current dependency states (synchronously).
+Watchers of the target prop fire at the end of the current event loop with the initial value, then after every recomputation that changes it.
 
 State Locking: After function definition, the target state becomes immutable to manual changes - only updatable through its computed function.
 
@@ -819,7 +831,16 @@ Returns the unique ID of the store.
 
 ### quickSetProp
 
-With `quickSetProp`, you can mutate a property while skipping the entire validation cycle. This is useful for animations or situations where performance is a critical factor.
+With `quickSetProp`, you can mutate a property while skipping the entire validation cycle (transform, type, validate, strict and skipEqual). This is useful for animations or situations where performance is a critical factor.
+
+Watchers are fired (validation value `true`), related computed are not, unless `fireComputed` is set.
+
+- `emit`: fire watchers. Default: `true`.
+- `fireComputed`: recompute related computed. Default: `false`.
+
+```JavaScript
+myStore.quickSetProp('prop', 10, { emit: true, fireComputed: false });
+```
 
 ### setProxiReadOnlyProp
 

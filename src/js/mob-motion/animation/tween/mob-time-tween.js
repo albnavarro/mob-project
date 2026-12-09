@@ -141,6 +141,13 @@ export default class MobTimeTween {
     #startTime;
 
     /**
+     * Id of the current run. Every start (#startRaf) and every interruption increments it: frame chains and onComplete of a previous run stop by themselves. Needed because a goTo while running restarts the tween without closing the Promise.
+     *
+     * @type {number}
+     */
+    #runId;
+
+    /**
      * @type {number}
      */
     #timeElapsed;
@@ -250,6 +257,7 @@ export default class MobTimeTween {
         this.#unsubscribeCache = [];
         this.#pauseStatus = false;
         this.#startTime = 0;
+        this.#runId = 0;
         this.#timeElapsed = 0;
         this.#pauseTime = 0;
         this.#firstRun = true;
@@ -272,9 +280,10 @@ export default class MobTimeTween {
 
     /**
      * @param {number} time
+     * @param {number} runId
      * @returns {void}
      */
-    #draw(time) {
+    #draw(time, runId) {
         this.#isRunning = true;
 
         if (this.#pauseStatus) {
@@ -312,6 +321,10 @@ export default class MobTimeTween {
         if (isSettled) {
             const onComplete = () => {
                 /**
+                 * With stagger onComplete fires some frames later: if the tween was restarted or stopped meanwhile, the new run must not be touched.
+                 */
+                if (runId !== this.#runId) return;
+                /**
                  * End of animation Set fromValue with ended value At the next call fromValue become the start value
                  */
                 for (const item of this.#values) {
@@ -326,10 +339,9 @@ export default class MobTimeTween {
                 /**
                  * On complete
                  */
-                this.#currentResolve?.();
-                this.#currentPromise = undefined;
-                this.#currentReject = undefined;
-                this.#currentResolve = undefined;
+                const resolve = this.#currentResolve;
+                this.#clearPromise();
+                resolve?.();
 
                 /**
                  * TODO: should be removed, problem should be fixed.
@@ -359,18 +371,21 @@ export default class MobTimeTween {
 
         MobCore.useFrame(() => {
             MobCore.useNextTick(({ time }) => {
-                if (this.#isRunning) this.#draw(time);
+                if (this.#isRunning && runId === this.#runId)
+                    this.#draw(time, runId);
             });
         });
     }
 
     /**
      * @param {number} time Current global time
+     * @param {number} runId
      * @returns {void}
      */
-    #onReuqestAnim(time) {
+    #onReuqestAnim(time, runId) {
+        if (runId !== this.#runId) return;
         this.#startTime = time;
-        this.#draw(time);
+        this.#draw(time, runId);
     }
 
     /**
@@ -438,18 +453,29 @@ export default class MobTimeTween {
 
     /**
      * @param {() => void} resolve
-     * @param {() => void} reject
+     * @param {(value: any) => void} reject
      * @returns {Promise<any>}
      */
     async #startRaf(resolve, reject) {
-        if (this.#fpsInLoading) return;
+        /**
+         * Save resolve/reject before the fps-loading check: a second call in the same tick (goTo, set, …) restarts
+         * the tween while the first #startRaf is still awaiting the fps. That pending start then runs the animation
+         * (with the merged values) and resolves the running promise.
+         */
         this.#currentResolve = resolve;
         this.#currentReject = reject;
+        if (this.#fpsInLoading) return;
 
         if (this.#firstRun) {
             this.#fpsInLoading = true;
             await this.#inzializeStagger();
             this.#fpsInLoading = false;
+
+            /**
+             * While waiting for the fps the run was closed (stop, destroy, immediate) and no new call opened another
+             * one: do not start.
+             */
+            if (!this.#currentPromise) return;
         }
 
         /**
@@ -457,14 +483,15 @@ export default class MobTimeTween {
          * - External toll like async-timeline should use this method for avoid a tween that should be in pause run
          *   accidentally.
          */
+        const runId = ++this.#runId;
         initRaf({
             validationFunction: this.#externalValidations,
-            defaultRafInit: (time) => this.#onReuqestAnim(time),
+            defaultRafInit: (time) => this.#onReuqestAnim(time, runId),
         });
     }
 
     /**
-     * Reject promise and update form value with current
+     * Update from value with current value
      *
      * @returns {void}
      */
@@ -493,7 +520,7 @@ export default class MobTimeTween {
     /**
      * @type {import('../../utils/type.js').DoAction<import('./type.js').TimeTweenAction>} obj To Values
      */
-    async #doAction(newObjectParsed, newObjectRaw, specialProps = {}) {
+    #doAction(newObjectParsed, newObjectRaw, specialProps = {}) {
         this.#values = mergeArrayTween(newObjectParsed, this.#values);
 
         const { reverse, immediate } = this.#mergeProps(specialProps);
@@ -514,43 +541,56 @@ export default class MobTimeTween {
          */
         if (valueIsBooleanAndTrue(immediate, 'immediate ')) {
             /**
-             * Time tween need restart if called while running. this.#value is updated below At stop by default from/to
-             * value is updated, for next if only set/goTo is used without define from value.
+             * Immediate arrival at the target: the active run ends and its Promise resolves (it is not an explicit stop).
              */
-            if (this.#isRunning) {
-                this.stop({ clearCache: false, updateValues: false });
-                this.#updateDataWhileRunning();
-            }
-
+            const resolve = this.#currentResolve;
+            this.#interrupt({ updateValues: false });
+            this.#updateDataWhileRunning();
+            this.#clearPromise();
             this.#values = setFromCurrentByTo(this.#values);
-            return;
+            resolve?.();
+            return Promise.resolve();
         }
 
         /**
-         * Condition to create promise. Promise is created first time. If is calling when isRunning reject, so only one
-         * promise is resolved. this.#currentPromise is necessary to avoid wrong fps calculation ( async stagger
-         * function ).
+         * One Promise per run: the first call creates it. Calls made while the run is active (goTo, goFrom, goFromTo, set) restart the animation from the current value with the new options and return the same Promise, which resolves when the tween comes to rest and is rejected only by an explicit stop.
          */
-        const shouldInitializeRAF = !this.#isRunning && !this.#currentPromise;
-
-        /**
-         * Avery time is called while is running return the previous promise.
-         */
-        if (shouldInitializeRAF) {
-            this.#currentPromise = new Promise((resolve, reject) => {
-                this.#startRaf(resolve, reject);
-            });
-        }
-
-        if (shouldInitializeRAF && this.#currentPromise) {
+        const resolve = this.#currentResolve;
+        const reject = this.#currentReject;
+        if (resolve && reject && this.#currentPromise) {
+            this.#startRaf(resolve, reject);
             return this.#currentPromise;
         }
 
-        try {
-            await Promise.reject(MobCore.ANIMATION_STOP_REJECT);
-        } catch {
-            // Intentionally ignored: animation already running, request discarded
-        }
+        this.#currentPromise = new Promise((resolve, reject) => {
+            this.#startRaf(resolve, reject);
+        });
+
+        return this.#currentPromise;
+    }
+
+    /**
+     * Stop the active run (frames, pause, frozen stagger) without touching the Promise: shared by stop() and by the restart of goTo/goFrom/goFromTo/set.
+     *
+     * @param {{ updateValues: boolean }} options
+     * @returns {void}
+     */
+    #interrupt({ updateValues }) {
+        this.#pauseTime = 0;
+        this.#pauseStatus = false;
+        if (updateValues) this.#values = setFromToByCurrent(this.#values);
+        this.unFreezeStagger();
+        this.#isRunning = false;
+        this.#runId++;
+    }
+
+    /**
+     * @returns {void}
+     */
+    #clearPromise() {
+        this.#currentPromise = undefined;
+        this.#currentReject = undefined;
+        this.#currentResolve = undefined;
     }
 
     /**
@@ -568,23 +608,18 @@ export default class MobTimeTween {
             return;
         }
 
-        this.#currentReject?.(MobCore.ANIMATION_STOP_REJECT);
-        this.#currentPromise = undefined;
-        this.#currentReject = undefined;
-        this.#currentResolve = undefined;
+        const reject = this.#currentReject;
+        this.#clearPromise();
         this.#isRunning = false;
+        this.#runId++;
+        reject?.(MobCore.ANIMATION_STOP_REJECT);
     }
 
     /**
      * @type {import('./type.js').TimeTweenStop}
      */
     stop({ clearCache = true, updateValues = true } = {}) {
-        this.#pauseTime = 0;
-        this.#pauseStatus = false;
-
-        if (updateValues) this.#values = setFromToByCurrent(this.#values);
-
-        this.unFreezeStagger();
+        this.#interrupt({ updateValues });
 
         /**
          * Clear stagger cache if needed.
@@ -593,15 +628,10 @@ export default class MobTimeTween {
             for (const { cb } of this.#callbackCache)
                 MobCore.useCache.clean(cb);
 
-        // Abort promise
-        if (this.#currentReject) {
-            this.#currentReject(MobCore.ANIMATION_STOP_REJECT);
-            this.#currentPromise = undefined;
-            this.#currentReject = undefined;
-            this.#currentResolve = undefined;
-        }
-
-        this.#isRunning = false;
+        // Explicit stop: the Promise of the active run is rejected.
+        const reject = this.#currentReject;
+        this.#clearPromise();
+        reject?.(MobCore.ANIMATION_STOP_REJECT);
     }
 
     /**
@@ -696,9 +726,9 @@ export default class MobTimeTween {
      */
     goTo(toObject, specialProps = {}) {
         /**
-         * Timeline tween need a clean restart, is not 'reactive' like spring or lerp.
+         * Time tween needs a clean restart from the current value (it is not 'reactive' like spring or lerp). The Promise of the active run is not closed: #doAction returns it.
          */
-        this.stop({ clearCache: false, updateValues: true });
+        this.#interrupt({ updateValues: true });
 
         /**
          * Enable stagger.
@@ -721,9 +751,9 @@ export default class MobTimeTween {
      */
     goFrom(htmlObject, specialProps = {}) {
         /**
-         * Timeline tween need a clean restart, is not 'reactive' like spring or lerp.
+         * Time tween needs a clean restart from the current value (it is not 'reactive' like spring or lerp). The Promise of the active run is not closed: #doAction returns it.
          */
-        this.stop({ clearCache: false, updateValues: true });
+        this.#interrupt({ updateValues: true });
 
         /**
          * Enable stagger.
@@ -746,11 +776,6 @@ export default class MobTimeTween {
      */
     goFromTo(htmlObject, toObject, specialProps = {}) {
         /**
-         * Timeline tween need a clean restart, is not 'reactive' like spring or lerp.
-         */
-        this.stop({ clearCache: false, updateValues: true });
-
-        /**
          * Set does not need stagger.
          */
         this.#useStagger = true;
@@ -760,8 +785,13 @@ export default class MobTimeTween {
          */
         if (!compareKeys(htmlObject, toObject)) {
             compareKeysWarning('tween goFromTo:', htmlObject, toObject);
-            return Promise.resolve();
+            return this.#currentPromise ?? Promise.resolve();
         }
+
+        /**
+         * Time tween needs a clean restart from the current value (it is not 'reactive' like spring or lerp). The Promise of the active run is not closed: #doAction returns it.
+         */
+        this.#interrupt({ updateValues: true });
 
         /**
          * Normalize data
@@ -779,9 +809,9 @@ export default class MobTimeTween {
      */
     set(setObject, specialProps = {}) {
         /**
-         * Timeline tween need a clean restart, is not 'reactive' like spring or lerp.
+         * Time tween needs a clean restart from the current value (it is not 'reactive' like spring or lerp). The Promise of the active run is not closed: #doAction returns it.
          */
-        this.stop({ clearCache: false, updateValues: true });
+        this.#interrupt({ updateValues: true });
 
         /**
          * Set does not need stagger.

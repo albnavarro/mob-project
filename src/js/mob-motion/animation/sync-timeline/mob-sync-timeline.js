@@ -111,6 +111,13 @@ export default class MobSyncTimeline {
     #fpsIsInLoading;
 
     /**
+     * Id of the last requested start. #startAnimation waits for the fps: if another play* or a stop arrives meanwhile, the superseded start stops and only the last request counts.
+     *
+     * @type {number}
+     */
+    #startId;
+
+    /**
      * @type {boolean}
      */
     #isInPause;
@@ -226,6 +233,7 @@ export default class MobSyncTimeline {
         this.#skipFirstRender = false;
         this.#completed = false;
         this.#fpsIsInLoading = false;
+        this.#startId = 0;
         this.#isInPause = false;
         this.#callbackId = 0;
         this.#callbackLoop = [];
@@ -244,10 +252,10 @@ export default class MobSyncTimeline {
     #updateTime(time, fps) {
         if (this.#isStopped || this.#fpsIsInLoading) return;
 
-        // If loop anticipate by half frame ( in milliseconds ) next loop so we a have more precise animation
+        // If loop anticipate by half frame ( in milliseconds ) next loop so we a have more precise animation.
+        // Last loop (repeat 1 included): no threshold, so the last draw lands exactly on duration / 0.
         const frameThreshold =
-            !this.#repeat ||
-            (this.#repeat >= 2 && this.#loopCounter === this.#repeat - 1)
+            !this.#repeat || this.#loopCounter === this.#repeat - 1
                 ? 0
                 : 1000 / fps / 2;
 
@@ -545,8 +553,10 @@ export default class MobSyncTimeline {
      */
     async #startAnimation(partial) {
         if (this.#repeat === 0) return;
+        const startId = ++this.#startId;
 
         const { averageFPS } = await MobCore.useFps();
+        if (startId !== this.#startId) return;
 
         fpsLoadedLog('sequencer', averageFPS);
         this.#isReverse = false;
@@ -564,6 +574,7 @@ export default class MobSyncTimeline {
 
         MobCore.useFrame(() => {
             MobCore.useNextTick(({ time, fps }) => {
+                if (startId !== this.#startId) return;
                 this.#startTime = time;
                 this.#fpsIsInLoading = false;
                 this.#isStopped = false;
@@ -596,8 +607,6 @@ export default class MobSyncTimeline {
         if (!useCurrent) this.stop();
 
         return new Promise((resolve, reject) => {
-            if (this.#fpsIsInLoading) return;
-
             this.#rejectPromise();
             this.#currentResolve = resolve;
             this.#currentReject = reject;
@@ -641,8 +650,6 @@ export default class MobSyncTimeline {
         this.stop();
 
         return new Promise((resolve, reject) => {
-            if (this.#fpsIsInLoading) return;
-
             const isNumber = MobCore.checkType(Number, value);
             // @ts-ignore
             const labelTime = isNumber ? value : this.#getTimeFromLabel(value);
@@ -680,8 +687,6 @@ export default class MobSyncTimeline {
         this.stop();
 
         return new Promise((resolve, reject) => {
-            if (this.#fpsIsInLoading) return;
-
             const isNumber = MobCore.checkType(Number, value);
             // @ts-ignore
             const labelTime = isNumber ? value : this.#getTimeFromLabel(value);
@@ -721,8 +726,6 @@ export default class MobSyncTimeline {
         if (!useCurrent) this.stop();
 
         return new Promise((resolve, reject) => {
-            if (this.#fpsIsInLoading) return;
-
             this.#rejectPromise();
             this.#currentResolve = resolve;
             this.#currentReject = reject;
@@ -804,6 +807,12 @@ export default class MobSyncTimeline {
         this.resume();
         this.#isStopped = true;
         this.#rejectPromise();
+
+        /**
+         * Cancel a start still waiting for the fps (play* in the same tick).
+         */
+        this.#startId++;
+        this.#fpsIsInLoading = false;
 
         if (clearCache) {
             for (const item of this.#sequencers) {

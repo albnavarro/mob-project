@@ -6,6 +6,25 @@ import { eventStore } from '../event-store.js';
 const indexCallbackMap = new Map();
 
 /**
+ * Last frame whose callbacks have been fired, -1 when the frame counter starts again from 0.
+ *
+ * While `currentFrame` is still this frame (handleFrameIndex / handleCache phase of the same render) a callback added
+ * for it would get a key already fired and never reached again: it would stay in the map and keep the loop running.
+ *
+ * @type {number}
+ */
+let firedFrame = -1;
+
+/**
+ * Frame counter starts again from 0 (loop stopped or frame limit reached).
+ *
+ * @returns {void}
+ */
+const resetFiredFrame = () => {
+    firedFrame = -1;
+};
+
+/**
  * Update each callback's frame when handleFrame resets its index to avoid too large numbers>
  *
  * @param {number} currentFrameLimit
@@ -17,6 +36,8 @@ const updateKeys = (currentFrameLimit) => {
     for (const [index, value] of oldMapToArray) {
         indexCallbackMap.set(index - currentFrameLimit, value);
     }
+
+    resetFiredFrame();
 };
 
 /**
@@ -34,6 +55,8 @@ const updateKeys = (currentFrameLimit) => {
  * @returns {void}
  */
 const fire = ({ currentFrame, time, fps }) => {
+    firedFrame = currentFrame;
+
     /**
      * Get arrays of callback related to the current currentFrame indexCb is a 'global' variables instead constant to
      * reduce garbage collector
@@ -61,12 +84,18 @@ const fire = ({ currentFrame, time, fps }) => {
  * @param {number} index
  */
 const add = (callback, index) => {
-    const indexSanitize = Math.max(index, 0);
+    const currentFrame = eventStore.getProp('currentFrame');
+
+    /**
+     * Current frame already fired (added by a handleFrameIndex / handleCache callback): run at the next frame.
+     */
+    const minIndex = currentFrame === firedFrame ? 1 : 0;
+    const indexSanitize = Math.max(index, minIndex);
 
     /**
      * @type {number}
      */
-    const frameIndex = indexSanitize + eventStore.getProp('currentFrame');
+    const frameIndex = indexSanitize + currentFrame;
 
     /**
      * Add callback to array related to specific index idf exxist or create in a bigger set of callaback
@@ -94,5 +123,6 @@ export const handleFrameIndex = (() => {
         fire,
         updateKeys,
         getAmountOfFrameToFire,
+        resetFiredFrame,
     };
 })();

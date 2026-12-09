@@ -146,6 +146,15 @@ export const watchEntryPoint = ({ instanceId, prop, callback, wait }) => {
             return store && Object.hasOwn(store, prop);
         }) ?? '';
 
+    /**
+     * Prop non presente né nello store né negli store collegati: avvisa e non registra nulla (nessun unsubscribe
+     * vuoto accumulato in `unsubscribeBindInstance`).
+     */
+    if (!currentBindId) {
+        storeWatchWarning(prop, getLogStyle());
+        return () => {};
+    }
+
     const innerUnsubscribe = watchMobStore({
         instanceId: currentBindId,
         prop,

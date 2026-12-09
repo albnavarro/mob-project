@@ -11,16 +11,104 @@ let isFpsReady = false;
 let pendingPromise = null;
 
 /**
+ * Debug temporaneo: logga i delta grezzi e le statistiche della misura.
+ *
+ * @type {boolean}
+ */
+const SHOULD_DEBUG_FPS = false;
+
+/**
+ * Primi frame scartati (warm-up).
+ *
+ * - Al caricamento il main thread è occupato (parsing, layout, font, shader).
+ * - I primi frame sono spesso lunghi e seguiti da frame di recupero molto brevi.
+ *
+ * @type {number}
+ */
+const WARMUP_FRAMES = 10;
+
+/**
+ * Durata minima della misura (ms), warm-up escluso.
+ *
+ * - L'errore dovuto alla precisione del timer (~1ms in Firefox) vale circa 1ms / durata: con 400ms circa ±0.25% a
+ *   qualsiasi refresh rate. Ai refresh alti si raccolgono automaticamente più campioni.
+ *
+ * @type {number}
+ */
+const MEASURE_TIME = 400;
+
+/**
+ * Numero minimo assoluto di delta misurati, anche se `duration` è molto basso.
+ *
+ * @type {number}
+ */
+const MIN_MEASURED_FRAMES = 10;
+
+/**
+ * Tolleranza relativa rispetto alla mediana per considerare un delta valido.
+ *
+ * - Esclude frame persi (~2x), jank e frame di recupero (molto brevi).
+ * - Abbastanza larga da includere il jitter dovuto alla precisione ridotta del timer (es. Firefox ~1ms).
+ *
+ * @type {number}
+ */
+const OUTLIER_TOLERANCE = 0.25;
+
+/**
+ * Valore minimo accettato, applicato solo al risultato finale.
+ *
+ * @type {number}
+ */
+const MIN_FPS = 60;
+
+/**
+ * Stima gli fps dai delta tra frame.
+ *
+ * 1. La mediana dei delta individua il periodo reale (robusta fino a metà dei frame sporchi).
+ * 2. Si tengono solo i delta entro OUTLIER_TOLERANCE dalla mediana.
+ * 3. Fps = delta validi / somma dei delta validi: l'errore di quantizzazione del timer si compensa nella media.
+ *
+ * @param {number[]} deltas - Delta in millisecondi.
+ * @returns {{ fps: number, median: number, inliers: number }}
+ */
+const computeFps = (deltas) => {
+    const sorted = deltas.toSorted((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+
+    const inliers = deltas.filter(
+        (dt) => Math.abs(dt - median) / median <= OUTLIER_TOLERANCE
+    );
+
+    /**
+     * Troppo rumore: fallback sulla mediana.
+     */
+    if (inliers.length < deltas.length / 2) {
+        return { fps: 1000 / median, median, inliers: inliers.length };
+    }
+
+    const sum = inliers.reduce((acc, dt) => acc + dt, 0);
+
+    return {
+        fps: (inliers.length * 1000) / sum,
+        median,
+        inliers: inliers.length,
+    };
+};
+
+/**
  * - Runs a request animation frame loop to detect the frame rate of the monitor. After the method will be resolved the
  *   first time, subsequent calls will be resolved immediately returning the previously calculated value. The method is
  *   launched the first time automatically at the first loading.
+ * - The first warm-up frames are discarded, then frame deltas are collected for at least MEASURE_TIME ms and at least
+ *   `duration` samples. Fps is estimated from the deltas filtered around their median (dropped frames, jank and
+ *   catch-up frames are excluded).
  *
  * @param {object} params
  * @param {boolean} [params.force]
- * @param {number} [params.duration]
+ * @param {number} [params.duration] - Minimum number of measured frame deltas, warm-up excluded.
  * @returns {Promise<import('./type').LoadFps>} The promise launched after the loop
  */
-export const loadFps = ({ force = false, duration = 30 } = {}) => {
+export const loadFps = ({ force = false, duration = 20 } = {}) => {
     if (isFpsReady && !force) {
         const { instantFps } = eventStore.get();
         return Promise.resolve({ averageFPS: instantFps });
@@ -35,93 +123,96 @@ export const loadFps = ({ force = false, duration = 30 } = {}) => {
         return pendingPromise;
     }
 
+    /**
+     * @type {number}
+     */
+    const measuredFrames = Math.max(duration, MIN_MEASURED_FRAMES);
+
     pendingPromise = new Promise((resolve) => {
         /**
+         * Delta tra frame consecutivi (ms), dopo il warm-up.
+         *
          * @type {number[]}
          */
-        const frameTimes = [];
+        const deltas = [];
 
         /**
-         * @type {number}
-         */
-        const maxFrames = 25;
-
-        /**
-         * @type {number}
-         */
-        let frameCursor = 0;
-
-        /**
-         * @type {number}
-         */
-        let numFrames = 0;
-
-        /**
-         * @type {number}
-         */
-        let totalFPS = 0;
-
-        /**
-         * @type {number}
-         */
-        let then = 0;
-
-        /**
+         * Frame ricevuti finora.
+         *
          * @type {number}
          */
         let frameCounter = 0;
 
         /**
+         * Timestamp del frame precedente.
+         *
+         * @type {number}
+         */
+        let then = 0;
+
+        /**
+         * Timestamp di inizio misura (fine warm-up).
+         *
+         * @type {number}
+         */
+        let startTime = 0;
+
+        /**
          * @param {number} now
          */
         const render = (now) => {
-            // convert to seconds
-            now *= 0.001;
+            frameCounter++;
 
-            if (then === 0) {
+            /**
+             * Warm-up: l'ultimo frame del warm-up diventa il punto di partenza della misura.
+             */
+            if (frameCounter <= WARMUP_FRAMES) {
                 then = now;
+                startTime = now;
                 requestAnimationFrame(render);
                 return;
             }
 
-            // compute time since last frame
             const deltaTime = now - then;
-
-            // remember time for next frame
             then = now;
 
-            // compute frames per second, prevent inifinit || NaN.
-            const rawFps = Number.isFinite(1 / deltaTime) ? 1 / deltaTime : 60;
+            /**
+             * Delta nullo o negativo (timestamp ripetuto): non misurabile, si scarta.
+             */
+            if (Number.isFinite(deltaTime) && deltaTime > 0) {
+                deltas.push(deltaTime);
+            }
 
-            // Doasn/t consider fps < 60.
-            const fps = Math.max(rawFps, 60);
+            const elapsed = now - startTime;
 
-            // add the current fps and remove the oldest fps
-            totalFPS += fps - (frameTimes[frameCursor] || 0);
-
-            // record the newest fps
-            frameTimes[frameCursor++] = fps;
-
-            // needed so the first N frames, before we have maxFrames, is correct.
-            numFrames = Math.max(numFrames, frameCursor);
-
-            // wrap the cursor
-            frameCursor %= maxFrames;
-
-            const averageFPS = Math.round(totalFPS / numFrames);
-
-            frameCounter++;
-
-            if (frameCounter >= duration) {
-                eventStore.quickSetProp('instantFps', averageFPS);
-                isFpsReady = true;
-                pendingPromise = null;
-                resolve({ averageFPS });
+            if (deltas.length < measuredFrames || elapsed < MEASURE_TIME) {
+                requestAnimationFrame(render);
                 return;
             }
 
-            requestAnimationFrame(render);
+            const { fps, median, inliers } = computeFps(deltas);
+
+            const averageFPS = Number.isFinite(fps)
+                ? Math.max(Math.round(fps), MIN_FPS)
+                : MIN_FPS;
+
+            if (SHOULD_DEBUG_FPS) {
+                console.debug('[loadFps]', {
+                    averageFPS,
+                    rawFps: fps,
+                    median,
+                    elapsed,
+                    inliers: `${inliers}/${deltas.length}`,
+                    deltas: deltas.map((dt) => Number(dt.toFixed(2))),
+                });
+            }
+
+            eventStore.quickSetProp('instantFps', averageFPS);
+            isFpsReady = true;
+            pendingPromise = null;
+            resolve({ averageFPS });
         };
+
         requestAnimationFrame(render);
     });
 

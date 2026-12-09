@@ -75,5 +75,13 @@ export const storeGetPropEntryPoint = ({ instanceId, prop }) => {
             return store && Object.hasOwn(store, prop);
         }) ?? '';
 
+    /**
+     * Prop non presente né nello store né negli store collegati.
+     */
+    if (!currentBindId) {
+        storeGetPropWarning(prop, getLogStyle());
+        return;
+    }
+
     return storeGetProp({ instanceId: currentBindId, prop });
 };

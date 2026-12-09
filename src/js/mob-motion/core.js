@@ -11,9 +11,9 @@ import { handleVelocity } from './event/velocity-utils/handle-velocity.js';
  *
  *     MobMotionCore.setDefault.set({
  *         startFps: 60,
- *         deferredNextTick: false,
- *         throttle: 100,
- *         usePassive: true
+ *         deferredNextTick: true,
+ *         throttle: 60,
+ *         usePassive: false,
  *         mq: {
  *             xSmall: 320,
  *             small: 360,
@@ -21,7 +21,8 @@ import { handleVelocity } from './event/velocity-utils/handle-velocity.js';
  *             tablet: 768,
  *             desktop: 992,
  *             large: 1200,
- *             xLarge: 1400,
+ *             xLarge: 1600,
+ *             xxLarge: 1980,
  *         },
  *         defaultMq: {
  *             value: 'desktop',

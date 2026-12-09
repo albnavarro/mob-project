@@ -10,6 +10,58 @@ import { eventStore } from '../event-store';
 let cacheCoutner = 0;
 
 /**
+ * Segnalibro: ultimo frame già eseguito da `fire`, -1 quando il contatore dei frame riparte da 0.
+ *
+ * Problema che risolve:
+ *
+ * - Le entry di ogni subscriber sono in una mappa con chiave = frame (`currentFrame + frame`).
+ * - Ordine di `render` (frame N): loop useFrame → handleFrameIndex.fire(N) → handleCache.fire(N) → currentFrame++.
+ * - Durante `fire(N)` `currentFrame` vale ancora N: un `update({ frame: 0 })` chiamato da un callback eseguito qui
+ *   calcolerebbe la chiave N, già eseguita. Nessuno la raggiungerebbe più (`currentFrame` va solo avanti),
+ *   `cacheCoutner` non tornerebbe mai a 0 e `nextTickFn` richiederebbe un rAF dopo l'altro, all'infinito.
+ *
+ * Come funziona:
+ *
+ * - `fire` scrive il segnalibro, anche quando non ha niente da eseguire.
+ * - `update` confronta: `currentFrame === firedFrame` significa "per la cache il frame corrente è già stato eseguito".
+ *   Succede solo tra `handleCache.fire(N)` e `currentFrame++`; in quel caso il frame minimo diventa 1 (frame N+1).
+ * - In ogni altro momento (loop useFrame, handleFrameIndex.fire, next tick sincrono o in setTimeout, codice fuori dal
+ *   loop) `currentFrame` è diverso dal segnalibro: il frame 0 resta 0. I frame maggiori di 0 non cambiano mai.
+ *
+ * Segnalibro separato da quello di handleFrameIndex: le due code vengono eseguite in momenti diversi dello stesso frame.
+ * Un `update({ frame: 0 })` chiamato durante `handleFrameIndex.fire(N)` trova la cache non ancora eseguita per N: resta
+ * su N e gira poco dopo, nello stesso frame. Un unico flag "siamo in fase di fire" non distinguerebbe i due casi.
+ *
+ * Esempio:
+ *
+ *     frame 41  handleCache.fire(41)   firedFrame = 41
+ *               └─ un callback chiama update({ frame: 0 })
+ *                  currentFrame 41 === 41 → chiave 42 (prima: 41, mai più raggiunta)
+ *               currentFrame++ → 42
+ *     frame 42  handleCache.fire(42)   → eseguito, cacheCoutner a 0, il loop si può fermare
+ *
+ * Costo: un confronto tra due numeri per ogni `update`, nessuna allocazione.
+ *
+ * @type {number}
+ */
+let firedFrame = -1;
+
+/**
+ * Azzera il segnalibro quando il contatore dei frame riparte da 0, altrimenti il confronto di `update` darebbe falsi
+ * positivi:
+ *
+ * - Loop fermo (`nextTickFn` in handle-frame.js, `currentFrame = 0`): se l'ultimo frame eseguito fosse stato proprio 0
+ *   (un loop durato un solo frame), un `update({ frame: 0 })` a loop fermo troverebbe `0 === 0` e slitterebbe al frame 1
+ *   senza motivo.
+ * - Limite dei frame raggiunto (`updateFrameId`): tutte le chiavi vengono spostate indietro, il segnalibro non vale più.
+ *
+ * @returns {void}
+ */
+const resetFiredFrame = () => {
+    firedFrame = -1;
+};
+
+/**
  * @type {import('./type').HandleCacheSubscriberMap}
  */
 const subscriberMap = new Map();
@@ -67,12 +119,17 @@ const add = (fn = () => {}) => {
 const update = ({ id, callbackObject, frame }) => {
     if (!subscriberMap.has(id)) return;
 
-    /**
-     * Frame must be positive
-     */
-    const frameSanitized = Math.max(frame, 0);
-
     const { currentFrame } = eventStore.get();
+
+    /**
+     * Frame must be positive.
+     *
+     * `currentFrame === firedFrame`: update chiamato da un callback eseguito da `fire` in questo stesso frame, la chiave
+     * corrente è già stata eseguita. Minimo 1: l'entry va al frame successivo invece di restare su una chiave che non
+     * verrà più raggiunta (vedi `firedFrame`).
+     */
+    const frameSanitized = Math.max(frame, currentFrame === firedFrame ? 1 : 0);
+
     const item = subscriberMap.get(id);
 
     if (!item?.data) return;
@@ -95,6 +152,13 @@ const update = ({ id, callbackObject, frame }) => {
  * @returns {void}
  */
 const remove = (id) => {
+    const item = subscriberMap.get(id);
+    if (!item) return;
+
+    /**
+     * Same of unsubscribe: frames not fired yet must leave the counter, or handleFrame never stops.
+     */
+    cacheCoutner -= item.data.size;
     subscriberMap.delete(id);
 };
 
@@ -211,6 +275,12 @@ const get = (id) => {
  * @returns {void}
  */
 const fire = (frameCounter) => {
+    /**
+     * Segnalibro scritto prima di eseguire e anche senza entry da eseguire: da qui fino a `currentFrame++` ogni
+     * `update({ frame: 0 })` va al frame successivo (vedi `firedFrame`).
+     */
+    firedFrame = frameCounter;
+
     for (const value of subscriberMap.values()) {
         const { data, fn, freeze } = value;
 
@@ -277,6 +347,8 @@ const updateFrameId = (maxFramecounter) => {
                 : freeze,
         });
     }
+
+    resetFiredFrame();
 };
 
 /**
@@ -295,5 +367,6 @@ export const handleCache = (() => {
         updateFrameId,
         freeze,
         unFreeze,
+        resetFiredFrame,
     };
 })();

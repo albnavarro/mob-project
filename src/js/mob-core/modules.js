@@ -266,7 +266,7 @@ function useFrameIndex(callback = () => {}, frame = 0) {
  * @param {{ force?: boolean; duration?: number }} options
  * @returns {Promise<{ averageFPS: number }>}
  */
-async function useFps({ force = false, duration = 30 } = {}) {
+async function useFps({ force = false, duration = 20 } = {}) {
     const obj = await loadFps({ force, duration });
     return obj;
 }

@@ -36,7 +36,10 @@ const shouldFreeze = (value) => {
      */
     return (
         value != null &&
-        checkType(Object, value) &&
+        /**
+         * `checkType(Object)` è falso per gli array: vanno inclusi esplicitamente.
+         */
+        (checkType(Object, value) || checkType(Array, value)) &&
         !checkType(Map, value) &&
         !checkType(Set, value) &&
         !checkType(Function, value)

@@ -171,6 +171,10 @@ export class LinkedList {
         if (node.prev) node.prev[SET_NEXT](node.next);
         if (node.next) node.next[SET_PREV](node.prev);
 
+        /**
+         * Il nodo non appartiene più alla lista: i metodi che ricevono un nodo lo ignorano.
+         */
+        this.#nodes.delete(node);
         node.dispose();
         this.#size--;
         return this;
@@ -206,6 +210,7 @@ export class LinkedList {
          */
         if (this.#head === null) this.#tail = null;
 
+        this.#nodes.delete(nodeToDispose);
         nodeToDispose.dispose();
         this.#size--;
         return this;
@@ -238,6 +243,7 @@ export class LinkedList {
          */
         if (this.#tail === null) this.#head = null;
 
+        this.#nodes.delete(nodeToDispose);
         nodeToDispose.dispose();
         this.#size--;
         return this;
@@ -690,6 +696,7 @@ export class LinkedList {
          * Then dispose all to remove all reference ( like data ).
          */
         for (const node of nodes) {
+            this.#nodes.delete(node);
             node.dispose();
         }
 

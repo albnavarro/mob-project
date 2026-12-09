@@ -80,9 +80,9 @@ export const handleSetUp = (() => {
      *     Default value schema:
      *
      *     handleSetUp.set({
-     *         deferredNextTick: false,
-     *         throttle: 100,
-     *         usePassive: true,
+     *         deferredNextTick: true,
+     *         throttle: 60,
+     *         usePassive: false,
      *         mq: {
      *             xSmall: 320,
      *             small: 360,
@@ -90,7 +90,8 @@ export const handleSetUp = (() => {
      *             tablet: 768,
      *             desktop: 992,
      *             large: 1200,
-     *             xLarge: 1400,
+     *             xLarge: 1600,
+     *             xxLarge: 1980,
      *         },
      *         defaultMq: {
      *             value: 'desktop',
@@ -175,7 +176,18 @@ export const handleSetUp = (() => {
      * @type {import('./animation/utils/set-up/type.js').SetSetUp}
      */
     const set = (obj) => {
-        data = setupValidation(mergeDeep(getData(), obj));
+        /**
+         * Start from the current values, not from the library defaults: each call only changes the keys it passes.
+         * The MobCore props are read again from the store, which can also be changed directly.
+         */
+        const current = {
+            ...data,
+            deferredNextTick: MobCore.store.getProp('deferredNextTick'),
+            throttle: MobCore.store.getProp('throttle'),
+            usePassive: MobCore.store.getProp('usePassive'),
+        };
+
+        data = setupValidation(mergeDeep(current, obj), current);
 
         /**
          * Update event default.

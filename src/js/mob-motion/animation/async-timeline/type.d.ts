@@ -35,7 +35,7 @@ export interface AsyncTimeline {
      * If `autoSet` is set to true for each tween a `set method` corresponding to the `beginning` and `end` of the same
      * timeline will be created. The newly created methods will be `permanently` added to the ends of the timeline. As
      * these sets are permanent unlike the default behavior (with freeMode = false) during a repeat the timeline will
-     * always restart from the initial (or final) value. `The default is false`
+     * always restart from the initial (or final) value. `The default is true`
      */
     autoSet?: boolean;
 

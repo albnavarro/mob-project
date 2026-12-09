@@ -63,9 +63,12 @@ export const lerpPrecisionDefault = 0.01;
 export const lerpVelocityDefault = 0.06;
 
 /**
+ * Invalid values fall back to `fallback` (the current setup), then to the library default.
+ *
  * @param {import('./type.js').SetUpType} obj
+ * @param {import('./type.js').SetUpType} [fallback]
  */
-export const setupValidation = (obj) => {
+export const setupValidation = (obj, fallback) => {
     const deferredNextTick = checkSetUpType({
         prop: 'deferredNextTick',
         value: obj?.deferredNextTick,
@@ -87,133 +90,147 @@ export const setupValidation = (obj) => {
         type: Number,
     });
 
-    const mq = checkSetUpMq(obj?.mq ?? {});
+    const mq = checkSetUpMq(obj?.mq ?? {}, fallback?.mq ?? mqDefault);
 
     const defaultMqValue = checkSetUpType({
         prop: 'defaultMq.value',
         value: obj?.defaultMq?.value,
-        defaultValue: defaultMqValueDefault,
+        defaultValue: fallback?.defaultMq?.value ?? defaultMqValueDefault,
         type: String,
     });
 
     const defaultMqType = checkSetUpType({
         prop: 'defaultMq.type',
         value: obj?.defaultMq?.type,
-        defaultValue: MQ_MIN,
+        defaultValue: fallback?.defaultMq?.type ?? MQ_MIN,
         type: String,
     });
 
     const sequencerDuration = checkSetUpType({
         prop: 'sequencer.duration',
         value: obj?.sequencer?.duration,
-        defaultValue: sequencerDurationDefault,
+        defaultValue: fallback?.sequencer?.duration ?? sequencerDurationDefault,
         type: Number,
     });
 
-    const sequencerEase = checkSetUpEase(obj?.sequencer?.ease, 'sequencer');
+    const sequencerEase = checkSetUpEase(
+        obj?.sequencer?.ease,
+        'sequencer',
+        fallback?.sequencer?.ease
+    );
 
     const scrollTriggerSpringConfig = checkSetUpType({
         prop: 'scrolTrigger.springConfig',
         value: obj?.scrollTrigger?.springConfig,
-        defaultValue: springConfigDefault,
+        defaultValue:
+            fallback?.scrollTrigger?.springConfig ?? springConfigDefault,
         type: String,
     });
 
     const scrollTriggerLerpConfig = checkSetUpType({
         prop: 'scrolTrigger.lerpConfig',
         value: obj?.scrollTrigger?.lerpConfig,
-        defaultValue: lerpConfigDefault,
+        defaultValue: fallback?.scrollTrigger?.lerpConfig ?? lerpConfigDefault,
         type: Number,
     });
 
     const scrollTriggerMarkerEnd = checkSetUpType({
         prop: 'scrolTrigger.markerColor.startEnd',
         value: obj?.scrollTrigger?.markerColor?.startEnd,
-        defaultValue: markerStartDefault,
+        defaultValue:
+            fallback?.scrollTrigger?.markerColor?.startEnd ??
+            markerStartDefault,
         type: String,
     });
 
     const scrollTriggerMarkerItem = checkSetUpType({
         prop: 'scrolTrigger.markerColor.item',
         value: obj?.scrollTrigger?.markerColor?.item,
-        defaultValue: markerItemDefault,
+        defaultValue:
+            fallback?.scrollTrigger?.markerColor?.item ?? markerItemDefault,
         type: String,
     });
 
     const scrollerRange = checkSetUpType({
         prop: 'parallax.defaultRange',
         value: obj?.parallax?.defaultRange,
-        defaultValue: scrollerRangeDefault,
+        defaultValue: fallback?.parallax?.defaultRange ?? scrollerRangeDefault,
         type: Number,
     });
 
     const scrollerSpringConfig = checkSetUpType({
         prop: 'parallax.springConfig',
         value: obj?.parallax?.springConfig,
-        defaultValue: springConfigDefault,
+        defaultValue: fallback?.parallax?.springConfig ?? springConfigDefault,
         type: String,
     });
 
     const scrollerLerpConfig = checkSetUpType({
         prop: 'parallax.lerpConfig',
         value: obj?.parallax?.lerpConfig,
-        defaultValue: lerpConfigDefault,
+        defaultValue: fallback?.parallax?.lerpConfig ?? lerpConfigDefault,
         type: Number,
     });
 
     const scrollerTweenDuration = checkSetUpType({
         prop: 'parallaxTween.duration',
         value: obj?.parallaxTween?.duration,
-        defaultValue: scrollerTweenDurationDefault,
+        defaultValue:
+            fallback?.parallaxTween?.duration ?? scrollerTweenDurationDefault,
         type: Number,
     });
 
     const scrollerTweenEase = checkSetUpEase(
         obj?.parallaxTween?.ease,
-        'parallaxTween'
+        'parallaxTween',
+        fallback?.parallaxTween?.ease
     );
 
     const tweenDuration = checkSetUpType({
         prop: 'tween.duration',
         value: obj?.tween?.duration,
-        defaultValue: tweenDurationDefault,
+        defaultValue: fallback?.tween?.duration ?? tweenDurationDefault,
         type: Number,
     });
 
-    const tweenEase = checkSetUpEase(obj?.tween?.ease, 'tween');
+    const tweenEase = checkSetUpEase(
+        obj?.tween?.ease,
+        'tween',
+        fallback?.tween?.ease
+    );
 
     const tweenRelative = checkSetUpType({
         prop: 'tween.relative',
         value: obj?.tween?.relative,
-        defaultValue: tweenRealtiveDefault,
+        defaultValue: fallback?.tween?.relative ?? tweenRealtiveDefault,
         type: Boolean,
     });
 
     const springRelative = checkSetUpType({
         prop: 'spring.relative',
         value: obj?.spring?.relative,
-        defaultValue: springRealtiveDefault,
+        defaultValue: fallback?.spring?.relative ?? springRealtiveDefault,
         type: Boolean,
     });
 
     const lerpRelative = checkSetUpType({
         prop: 'lerp.relative',
         value: obj?.lerp?.relative,
-        defaultValue: lerpRelativeDefault,
+        defaultValue: fallback?.lerp?.relative ?? lerpRelativeDefault,
         type: Boolean,
     });
 
     const lerpPrecision = checkSetUpType({
         prop: 'lerp.precision',
         value: obj?.lerp?.precision,
-        defaultValue: lerpPrecisionDefault,
+        defaultValue: fallback?.lerp?.precision ?? lerpPrecisionDefault,
         type: Number,
     });
 
     const lerpVelocity = checkSetUpType({
         prop: 'lerp.velocity',
         value: obj?.lerp?.velocity,
-        defaultValue: lerpVelocityDefault,
+        defaultValue: fallback?.lerp?.velocity ?? lerpVelocityDefault,
         type: Number,
     });
 
@@ -299,9 +316,10 @@ const checkSetUpType = ({ prop, value, defaultValue, type }) => {
 
 /**
  * @param {Record<string, any>} obj
+ * @param {Record<string, number>} [defaultValue]
  * @returns Any
  */
-const checkSetUpMq = (obj) => {
+const checkSetUpMq = (obj, defaultValue = mqDefault) => {
     const isValid =
         MobCore.checkType(Object, obj) &&
         Object.values(obj).every((value) => {
@@ -313,15 +331,16 @@ const checkSetUpMq = (obj) => {
             `handleSetUp error: mq must be an object as { ..., String: Number }`
         );
 
-    return isValid ? obj : mqDefault;
+    return isValid ? obj : defaultValue;
 };
 
 /**
  * @param {string | undefined} value
  * @param {string} label
+ * @param {string} [defaultValue]
  * @returns String
  */
-export const checkSetUpEase = (value, label) => {
+export const checkSetUpEase = (value, label, defaultValue = easeDefault) => {
     // @ts-ignore
     const isValid = Object.keys(easeReference).includes(value);
     if (!isValid && value !== undefined && value !== null)
@@ -329,5 +348,5 @@ export const checkSetUpEase = (value, label) => {
             `handleSetUp error: ${label}.ease properties is not valid`
         );
 
-    return isValid ? value : easeDefault;
+    return isValid ? value : defaultValue;
 };
