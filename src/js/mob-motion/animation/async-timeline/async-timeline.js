@@ -1458,6 +1458,37 @@ export default class MobAsyncTimeline {
     }
 
     /**
+     * Stop every tween and bring the timeline back to its initial state ( index, direction, initial data ). It does
+     * not touch the promise of the timeline: stop() rejects it, play() keeps it while it resets the tweens before
+     * running.
+     *
+     * @param {{ clearCache?: boolean }} [options]
+     * @returns {void}
+     */
+    #resetTweens({ clearCache = true } = {}) {
+        // Stop all Tween
+        for (const { tween } of this.#tweenStore) {
+            tween?.stop?.({ clearCache });
+        }
+
+        /**
+         * Force reset current tween.
+         */
+        this.#currentTween = [];
+
+        // If reverse back to default direction
+        if (this.#isReverse) this.#revertTween();
+        this.#isReverse = false;
+
+        /*
+         * If freeMode is false we
+         * set tween 'store' with original data.
+         * So we are sure that next loop start from initial data
+         */
+        if (!this.#freeMode) this.#resetAllTween();
+    }
+
+    /**
      * @type {import('./type.js').AsyncTimelineSet}
      */
     set(tween, valuesSet = {}, tweenProps = {}) {
@@ -1858,15 +1889,14 @@ export default class MobAsyncTimeline {
      */
     async play() {
         /**
-         * Stop before the await.
+         * Wait for the fps first, then stop.
          *
-         * Stop() and `#isStopped = false` used to run in the same synchronous block, so the #run() chain of a previous
-         * play() ( suspended on the Promise.race/all of its step ) never observed `#isStopped === true`: when the
-         * stopped tween settled its promise the old chain woke up, found the timeline running again and kept walking
-         * the timeline beside the new one. The await below give the old chain the chance to see the stopped state and
-         * return.
+         * - A play() while the fps are loading is rejected by #waitFps and does not touch the timeline.
+         * - The #run() chain of a previous play() ( suspended on the Promise.race/all of its step ) stops by itself: the
+         *   new session bumps the sessionId, checked by #run(). `#isStopped` alone was not enough, because play() sets
+         *   it back to false in the same synchronous block.
          *
-         * Without this a play() on a running timeline needed an explicit stop() from outside.
+         * So a play() on a running timeline does not need an explicit stop() from outside.
          */
         await this.#waitFps();
         this.stop();
@@ -1943,15 +1973,12 @@ export default class MobAsyncTimeline {
                 reject,
                 callback: async () => {
                     /**
-                     * Need to reset current data after reverse() of tween so use stop() this.#currentIndex is updated
-                     * in this.stop() function
-                     *
-                     * Detach the promise of play() so this internal stop() does not reject it, then attach it again
-                     * before the await: a stop() or a new play() while the tweens are set rejects it.
+                     * Reset current data after reverse() of tween ( this.#currentIndex is updated in #resetTweens ).
+                     * Same as stop() but the promise of play() stays the current one: a stop() or a new play() while
+                     * the tweens are set rejects it.
                      */
-                    this.#currentReject = undefined;
-                    this.#currentResolve = undefined;
-                    this.stop();
+                    this.#transitionToStopped();
+                    this.#resetTweens();
                     this.#currentReject = reject;
                     this.#currentResolve = resolve;
                     this.#transitionToPlaying();
@@ -2004,8 +2031,8 @@ export default class MobAsyncTimeline {
         reject = null,
     } = {}) {
         /**
-         * Stop before the await, same reason of play(): give the #run() chain of a previous play a chance to observe
-         * `#isStopped === true` and return, instead of walking the timeline beside the new one.
+         * Stop before waiting for the fps ( play() waits first ). The #run() chain of a previous play stops by itself
+         * on the new sessionId, as in play().
          *
          * PlayFrom() / playFromReverse() delegate here, so they inherit the same behavior.
          */
@@ -2104,27 +2131,7 @@ export default class MobAsyncTimeline {
     stop({ clearCache = true } = {}) {
         this.#transitionToStopped();
         this.#rejectPromise();
-
-        // Stop all Tween
-        for (const { tween } of this.#tweenStore) {
-            tween?.stop?.({ clearCache });
-        }
-
-        /**
-         * Force reset current tween.
-         */
-        this.#currentTween = [];
-
-        // If reverse back to default direction
-        if (this.#isReverse) this.#revertTween();
-        this.#isReverse = false;
-
-        /*
-         * If freeMode is false we
-         * set tween 'store' with original data.
-         * So we are sure that next loop start from initial data
-         */
-        if (!this.#freeMode) this.#resetAllTween();
+        this.#resetTweens({ clearCache });
     }
 
     /**
