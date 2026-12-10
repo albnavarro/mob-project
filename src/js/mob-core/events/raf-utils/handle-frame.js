@@ -351,7 +351,7 @@ const render = (timestamp) => {
      *   il tempo torna a scorrere come quello reale, senza accelerazioni né salti successivi.
      *
      * Versione precedente: forzava il tempo a `tempo precedente + round(1000 / fps)` finché lo scarto superava 100ms, con velocità
-     * falsata per tutta la sessione del loop (x2 al primo avvio a 120Hz). INCOERENZE §8 in src/js/todo/test-concept.
+     * falsata per tutta la sessione del loop (x2 al primo avvio a 120Hz). INCOERENZE §8 in test/docs.
      */
     timeElapsed = timestamp - rawTime;
     rawTime = timestamp;

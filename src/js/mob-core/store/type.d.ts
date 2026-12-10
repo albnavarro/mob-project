@@ -55,6 +55,7 @@ export interface StoreMapValue {
     bindInstanceBy: string[];
     unsubscribeBindInstance: (() => void)[];
     proxiReadOnlyProp: Set<string>;
+    frozenProp: Set<string>;
 }
 
 /**
@@ -80,6 +81,8 @@ export interface MobStoreReturnType<T extends StoreDefaultMap> {
     getSelfProxi: MobStoreStoreProxiSelf<T>;
     getBoundedProxi: MobStoreStoreProxiBounded<T>;
     setProxiReadOnlyProp: MobStoreProxiReadOnly;
+    freezeProp: MobStoreFreezeProp;
+    unFreezeProp: MobStoreFreezeProp;
     getValidation: () => object | undefined;
     debug: () => void;
     debugStore: () => void;
@@ -206,6 +209,8 @@ export type MobStoreStoreProxiSelf<T> = () => T;
 export type MobStoreStoreProxiBounded<T> = () => T;
 
 export type MobStoreProxiReadOnly = (values: string[]) => void;
+
+export type MobStoreFreezeProp = (prop: string) => void;
 
 export type MobStoreAlias =
     | 'String'

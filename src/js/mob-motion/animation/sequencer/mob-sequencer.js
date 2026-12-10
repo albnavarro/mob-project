@@ -810,7 +810,7 @@ export default class MobSequencer {
      */
     unFreezeCachedId() {
         for (const { cb } of this.#callbackCache)
-            MobCore.useCache.unFreeze({ id: cb, update: true });
+            MobCore.useCache.unFreeze({ id: cb });
     }
 
     /**

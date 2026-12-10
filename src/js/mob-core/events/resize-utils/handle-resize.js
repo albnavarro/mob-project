@@ -12,7 +12,7 @@ let isInitialized = false;
 const callbacks = new Map();
 
 /**
- * @type {() => void}
+ * @type {(() => void) & { cancel?: () => void }}
  */
 let debouceFunctionReference = () => {};
 
@@ -35,6 +35,12 @@ function handler() {
      */
     if (callbacks.size === 0) {
         globalThis.removeEventListener('resize', debouceFunctionReference);
+
+        /**
+         * Drop the pending debounce: it would fire on the callbacks of the next session (INCOERENZA 20,
+         * test/docs/INCOERENZE.md).
+         */
+        debouceFunctionReference.cancel?.();
 
         isInitialized = false;
         return;
@@ -149,6 +155,12 @@ const addCallback = (cb) => {
         }
 
         globalThis.removeEventListener('resize', debouceFunctionReference);
+
+        /**
+         * Drop the pending debounce: it would fire on the callbacks of the next session (INCOERENZA 20,
+         * test/docs/INCOERENZE.md).
+         */
+        debouceFunctionReference.cancel?.();
         isInitialized = false;
     };
 };

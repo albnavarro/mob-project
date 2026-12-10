@@ -30,6 +30,7 @@ import { checkIfPropIsComputed } from './store-utils';
 import { useNextLoop } from '../utils/next-tick';
 import { extractkeyFromProp, extractKeysFromArray } from './current-key';
 import { setProxiPropReadOnlyEntryPoint } from './proxi-read-only';
+import { setFrozenPropEntryPoint } from './frozen-prop';
 
 /**
  * This module implements a reactive store.
@@ -247,6 +248,16 @@ export const mobStore = (data = {}) => {
         },
         setProxiReadOnlyProp: (values) => {
             setProxiPropReadOnlyEntryPoint({ instanceId, values });
+        },
+        /**
+         * Congela una prop: set, update e scritture via proxi la saltano in silenzio fino a `unFreezeProp`. Usato da
+         * MobJs (`freezeProp` del componente, render di repeat/invalidate).
+         */
+        freezeProp: (/** @type {string} */ prop) => {
+            setFrozenPropEntryPoint({ instanceId, prop, frozen: true });
+        },
+        unFreezeProp: (/** @type {string} */ prop) => {
+            setFrozenPropEntryPoint({ instanceId, prop, frozen: false });
         },
         getValidation: () => {
             return storeGetValidationEntryPoint({ instanceId });

@@ -66,5 +66,6 @@ export const inizializeInstance = (data) => {
         bindInstanceBy: [],
         unsubscribeBindInstance: [],
         proxiReadOnlyProp: new Set(),
+        frozenProp: new Set(),
     };
 };

@@ -182,25 +182,20 @@ const freeze = (id) => {
 };
 
 /**
- * UnFreeze item.
+ * UnFreeze item: pending entries are shifted forward by the frames spent frozen, so each one keeps the distance it
+ * had from the current frame when it was frozen.
+ *
+ * Shifting is always on: without it an entry whose frame passed during the freeze would never fire, the cache counter
+ * would never go back to 0 and handleFrame would request frames forever (former option `update: false`, removed).
  *
  * @memberof module:handleCache
  * @param {object} params
  * @param {string} params.id
- * @param {boolean} [params.update]
  * @returns {void}
  */
-const unFreeze = ({ id, update = true }) => {
+const unFreeze = ({ id }) => {
     const item = subscriberMap.get(id);
     if (!item || !item.freeze.active) return;
-
-    if (!update) {
-        item.freeze = {
-            active: false,
-            atFrame: 0,
-        };
-        return;
-    }
 
     const { currentFrame } = eventStore.get();
     const { atFrame } = item.freeze;

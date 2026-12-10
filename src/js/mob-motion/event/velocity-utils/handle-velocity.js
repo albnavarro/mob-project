@@ -153,16 +153,18 @@ const updateVelocity = ({ clientX, clientY }) => {
          */
         previousThreshold = directionTresholdBase;
 
-        tweenInstance.goTo(
-            {
-                speed: 1,
-                speedX: 1,
-                speedY: 1,
-            }
-            /**
-             * Lerp logic fi needed:{ velocity: 0.02 }
-             */
-        );
+        void tweenInstance
+            .goTo(
+                {
+                    speed: 1,
+                    speedX: 1,
+                    speedY: 1,
+                }
+                /**
+                 * Lerp logic fi needed:{ velocity: 0.02 }
+                 */
+            )
+            .catch(() => {});
 
         return;
     }
@@ -211,18 +213,20 @@ const updateVelocity = ({ clientX, clientY }) => {
     rawSpeedX = Math.max(1, Math.round((Math.abs(vx) + 1) * 10_000) / 10_000);
     rawSpeedY = Math.max(1, Math.round((Math.abs(vy) + 1) * 10_000) / 10_000);
 
-    tweenInstance.goTo(
-        {
-            speed: rawSpeed,
-            speedX: rawSpeedX,
-            speedY: rawSpeedY,
-        }
-        /**
-         * Lerp logic if needed:{ velocity: 0.02 }
-         *
-         * - Quando l'evento end viene scatenato useremo un easing piu secco per tornare al valore neutro.
-         */
-    );
+    void tweenInstance
+        .goTo(
+            {
+                speed: rawSpeed,
+                speedX: rawSpeedX,
+                speedY: rawSpeedY,
+            }
+            /**
+             * Lerp logic if needed:{ velocity: 0.02 }
+             *
+             * - Quando l'evento end viene scatenato useremo un easing piu secco per tornare al valore neutro.
+             */
+        )
+        .catch(() => {});
 
     previousClientX = clientX;
     previousClientY = clientY;
@@ -311,17 +315,19 @@ const clearPendingDebounce = () => {
 const onPointerEnd = () => {
     if (!tweenInstance) return;
 
-    tweenInstance.goTo(
-        {
-            speed: 1,
-            speedX: 1,
-            speedY: 1,
-        }
+    void tweenInstance
+        .goTo(
+            {
+                speed: 1,
+                speedX: 1,
+                speedY: 1,
+            }
 
-        /**
-         * Detect dell' evento pointerMove reale.
-         */
-    );
+            /**
+             * Detect dell' evento pointerMove reale.
+             */
+        )
+        .catch(() => {});
 
     currentDirectionX = 0;
     currentDirectionY = 0;
@@ -405,6 +411,12 @@ const init = () => {
     });
 
     /**
+     * Istanza di questa sessione: un valore già in coda (nextTick) dopo l'unsubscribe dell'ultimo callback non
+     * raggiunge i callback di una sessione successiva (la mappa `callbacks` è condivisa).
+     */
+    const sessionInstance = tweenInstance;
+
+    /**
      * Subscribe lerp
      *
      * - Restituisce il valore durante l'interpolazione
@@ -416,6 +428,8 @@ const init = () => {
          * gestito dall' utente se ne ha bisogno.
          */
         MobCore.useNextTick(() => {
+            if (tweenInstance !== sessionInstance) return;
+
             for (const callback of callbacks.values()) {
                 callback({
                     speed,
@@ -447,6 +461,8 @@ const init = () => {
          * gestito dall' utente se ne ha bisogno.
          */
         MobCore.useNextTick(() => {
+            if (tweenInstance !== sessionInstance) return;
+
             for (const callback of callbacks.values()) {
                 callback({
                     speed,

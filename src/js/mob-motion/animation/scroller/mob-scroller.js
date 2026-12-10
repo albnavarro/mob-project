@@ -540,7 +540,6 @@ export default class MobScroller {
      *          tween: [ MobSequencer | MobScrollerTween ],
      *          range: [ String ],
      *          dynamicRange: [ Function ],
-     *          fromTo: [ Boolean ],
      *          start: [ String ],
      *          dynamicStart: {
      *             position: [ String ],
@@ -1248,10 +1247,13 @@ export default class MobScroller {
     #updateEndValue(scrollVal) {
         if (!mq[this.#queryType](this.#breakpoint)) return;
 
-        if (scrollVal) {
-            this.#scrollerScroll = -scrollVal;
-        } else {
+        /**
+         * Value from move() ( 0 included: parent at start ), otherwise read the scroller.
+         */
+        if (scrollVal === undefined) {
             this.#getScrollerOffset();
+        } else {
+            this.#scrollerScroll = -scrollVal;
         }
 
         this.#isInViewport = checkIfisInViewport({
@@ -1723,6 +1725,9 @@ export default class MobScroller {
 
     /**
      * Here the value is a number.
+     *
+     * - Align is a percentage of the screen measured from the bottom edge ( 0 = bottom, 100 = top ).
+     * - Neutral position ( 0 ): the top edge of the element is at `align`% from the bottom of the screen.
      */
     #getIsANumberValue() {
         const align = Number(this.#align);
@@ -1730,7 +1735,7 @@ export default class MobScroller {
 
         return (
             (this.#scrollerScroll +
-                (this.#scrollerHeight / 100) * align -
+                (this.#scrollerHeight / 100) * (100 - align) -
                 this.#offset) /
             range
         );
@@ -1879,7 +1884,9 @@ export default class MobScroller {
             case MobScrollerConstant.PROP_ROTATEY:
             case MobScrollerConstant.PROP_ROTATEX:
             case MobScrollerConstant.PROP_ROTATEZ:
-            case MobScrollerConstant.PROP_SCALE: {
+            case MobScrollerConstant.PROP_SCALE:
+            case MobScrollerConstant.PROP_SCALE_X:
+            case MobScrollerConstant.PROP_SCALE_Y: {
                 return {
                     transform: ``,
                 };
@@ -2222,7 +2229,11 @@ export default class MobScroller {
      * @param {import('./type.js').MobScrollerMove} obj
      */
     move({ value, parentIsMoving = false }) {
-        if (!value || !mq[this.#queryType](this.#breakpoint)) return;
+        /**
+         * 0 is a valid value ( parent at start ): skip only missing value.
+         */
+        if (value === undefined || !mq[this.#queryType](this.#breakpoint))
+            return;
         this.#iSControlledFromOutside = true;
         const scrollVal = this.#getScrollValueOnMove(value);
 
@@ -2293,10 +2304,22 @@ export default class MobScroller {
         this.#pinInstance = undefined;
         this.#endValue = 0;
 
-        // Remove style from element, if style prop exist.
+        /**
+         * Remove only the style applied by the instance.
+         *
+         * - Built-in propierties: the propierty ( transform / opacity ) and will-change, other inline styles are kept.
+         * - Tween: style is written by the tween subscribers, unknown here: remove all inline style ( as refresh() out of
+         *   breakpoint ).
+         */
         const el = this.#applyTo ?? this.#item;
-        // @ts-ignore
-        if (el && 'style' in el) el.style = '';
+        if (el && 'style' in el) {
+            if (this.#propierties === MobScrollerConstant.PROP_TWEEN) {
+                this.#resetTweenStyle(el);
+            } else {
+                Object.assign(el.style, this.#getResetStyle() ?? {});
+                el.style.willChange = '';
+            }
+        }
 
         /**
          * Remove HTMLELement reference.

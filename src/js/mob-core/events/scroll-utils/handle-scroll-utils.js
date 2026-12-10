@@ -42,6 +42,14 @@ function handleScrollUtils(type) {
     let isScrolling = false;
 
     /**
+     * Current session (from init until it closes with no callbacks left). A scroll end already queued (frame/nextTick)
+     * does not reach the callbacks of a later session.
+     *
+     * @type {number}
+     */
+    let session = 0;
+
+    /**
      * @returns {void}
      */
     function handler() {
@@ -54,6 +62,12 @@ function handleScrollUtils(type) {
             unsubscribeScrollEnd();
 
             /**
+             * Drop the pending debounce: it would fire on the callbacks of the next session (INCOERENZA 20,
+             * test/docs/INCOERENZE.md).
+             */
+            debouceFunctionReference.cancel?.();
+
+            /**
              * Unsubscribe from scroll callback
              */
             if (type === 'START') {
@@ -64,8 +78,12 @@ function handleScrollUtils(type) {
             return;
         }
 
+        const currentSession = session;
+
         handleFrame.add(() => {
             handleNextTick.add(() => {
+                if (currentSession !== session) return;
+
                 /**
                  * Prepare data to callback
                  */
@@ -93,6 +111,7 @@ function handleScrollUtils(type) {
     function init() {
         if (isInitialized) return;
         isInitialized = true;
+        session++;
 
         /**
          * Add debunce function to detect scroll end

@@ -580,15 +580,13 @@ export default class MobLerp {
     }
 
     /**
-     * @param {object} [params]
-     * @param {boolean} [params.updateFrame]
      * @returns {void}
      */
-    unFreezeStagger({ updateFrame = true } = {}) {
+    unFreezeStagger() {
         if (!this.#staggerIsFreezed) return;
 
         for (const { cb } of this.#callbackCache)
-            MobCore.useCache.unFreeze({ id: cb, update: updateFrame });
+            MobCore.useCache.unFreeze({ id: cb });
 
         this.#staggerIsFreezed = false;
     }

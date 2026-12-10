@@ -85,7 +85,6 @@ function createParallax(data) {
  *           tween: [ MobSequencer | MobScrollerTween ],
  *           range: [ String ],
  *           dynamicRange: [ Function ],
- *           fromTo: [ Boolean ],
  *           start: [ String ],
  *           dynamicStart: {
  *              position: [ String ],

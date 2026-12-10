@@ -502,6 +502,11 @@ export const storeSetEntryPoint = ({
     }
 
     /**
+     * Prop congelata (freezeProp): la scrittura è saltata in silenzio. Vale per set, update e proxi.
+     */
+    if (state.frozenProp.has(prop)) return;
+
+    /**
      * Id value is Map or Se or Objectt create a new old value. This is mutable promitives, if it passed by reference
      * mutate the original.
      */

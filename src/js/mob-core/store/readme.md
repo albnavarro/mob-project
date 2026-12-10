@@ -178,11 +178,11 @@ The `object` type has been intentionally omitted. Please refer to the `default c
 - `Boolean` | 'Boolean'
 - `Array` | 'Array'
 - `Element` | 'Element'
-- `HTMLElement` | HTMLElement
+- `HTMLElement` | 'HTMLElement'
 - `NodeList` | 'NodeList'
 - `Set` | 'Set'
 - `Map` | 'Map'
-- 'Any
+- 'Any'
 
 ### \_\_transform
 
@@ -845,6 +845,12 @@ myStore.quickSetProp('prop', 10, { emit: true, fireComputed: false });
 ### setProxiReadOnlyProp
 
 Utility to define which properties, when used through a proxy, will be read-only. Useful for integrations with other modules.
+
+### freezeProp / unFreezeProp
+
+`freezeProp(prop)` makes a property temporarily immutable: `set`, `update` and proxy writes are skipped silently (no
+warning, no watcher, the `update` function is not called) until `unFreezeProp(prop)`. `emit` still fires the
+watchers. Used by MobJs (component `freezeProp`, repeat/invalidate rendering); `quickSetProp` is not affected.
 
 ### Built-in objects Map/Set
 

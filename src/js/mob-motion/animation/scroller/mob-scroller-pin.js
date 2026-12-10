@@ -977,6 +977,12 @@ export class MobScrollerPin {
             return;
         }
 
+        /**
+         * Pin transponded in body: remove style copied to item ( #activateTrasponder ).
+         */
+        if (this.#item && this.#pin.parentNode === document.body)
+            Object.assign(this.#item.style, this.#removeStyleToItem());
+
         // @ts-ignore
         this.#wrapper.parentNode?.insertBefore(this.#item, this.#wrapper);
         this.#pin.remove();
