@@ -3,7 +3,8 @@ import {
     setFromCurrentByTo,
     setFromToByCurrent,
     setReverseValues,
-    setRelativeTween,
+    applyRelative,
+    setToValProcessed,
 } from '../utils/tween-action/set-values.js';
 import { mergeDeep } from '../../utils/merge-deep.js';
 import { setStagger } from '../utils/stagger/set-stagger.js';
@@ -521,9 +522,15 @@ export default class MobTimeTween {
      * @type {import('../../utils/type.js').DoAction<import('./type.js').TimeTweenAction>} obj To Values
      */
     #doAction(newObjectParsed, newObjectRaw, specialProps = {}) {
-        this.#values = mergeArrayTween(newObjectParsed, this.#values);
-
         const { reverse, immediate } = this.#mergeProps(specialProps);
+
+        /**
+         * Relative values become absolute before the merge (only the keys of the call).
+         */
+        this.#values = mergeArrayTween(
+            applyRelative(newObjectParsed, this.#values, this.#relative),
+            this.#values
+        );
 
         /**
          * Check reverse.
@@ -532,9 +539,9 @@ export default class MobTimeTween {
             this.#values = setReverseValues(newObjectRaw, this.#values);
 
         /**
-         * Update relative.
+         * Distance to cover.
          */
-        this.#values = setRelativeTween(this.#values, this.#relative);
+        this.#values = setToValProcessed(this.#values);
 
         /**
          * Execute immediate if settled and exit.
@@ -865,22 +872,26 @@ export default class MobTimeTween {
             ? { ...specialProps, duration: 1 }
             : { duration: 1 };
 
+        const { reverse } = this.#mergeProps(propsParsed);
+
         /**
-         * Update values
+         * Update values, relative values become absolute before the merge (only the keys of the call).
          */
-        this.#values = mergeArrayTween(setObjectParsed, this.#values);
+        this.#values = mergeArrayTween(
+            applyRelative(setObjectParsed, this.#values, this.#relative),
+            this.#values
+        );
 
         /**
          * Check and update reverse.
          */
-        const { reverse } = this.#mergeProps(propsParsed);
         if (valueIsBooleanAndTrue(reverse, 'reverse'))
             this.#values = setReverseValues(setObject, this.#values);
 
         /**
-         * Check and update relative.
+         * Distance to cover.
          */
-        this.#values = setRelativeTween(this.#values, this.#relative);
+        this.#values = setToValProcessed(this.#values);
 
         /**
          * Finally update current value.

@@ -879,7 +879,7 @@ export default class MobAsyncTimeline {
                 index: this.#tweenList.length,
             });
 
-            return tween.set(data);
+            return tween.set(data, { relative: false });
         });
 
         try {
@@ -1217,6 +1217,10 @@ export default class MobAsyncTimeline {
                             action: 'set',
                             valuesFrom: setValueTo,
                             valuesTo: setValueTo,
+                            /**
+                             * Absolute value: a tween with `relative: true` must not apply it as an offset.
+                             */
+                            tweenProps: { relative: false },
                             groupProps: { waitComplete: this.#waitComplete },
                         },
                     },
@@ -1248,6 +1252,10 @@ export default class MobAsyncTimeline {
                         action: 'set',
                         valuesFrom: setValueTo,
                         valuesTo: setValueTo,
+                        /**
+                         * Absolute value: a tween with `relative: true` must not apply it as an offset.
+                         */
+                        tweenProps: { relative: false },
                         groupProps: { waitComplete: this.#waitComplete },
                     },
                 },
@@ -1854,7 +1862,7 @@ export default class MobAsyncTimeline {
                 index,
             });
 
-            return tween.set(data);
+            return tween.set(data, { relative: false });
         });
 
         try {
@@ -1990,7 +1998,7 @@ export default class MobAsyncTimeline {
                     const tweenPromises = this.#tweenStore.map(({ tween }) => {
                         const data = tween.getInitialData();
 
-                        return tween.set(data);
+                        return tween.set(data, { relative: false });
                     });
 
                     try {

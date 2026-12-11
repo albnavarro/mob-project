@@ -56,6 +56,7 @@ export const markerItemDefault = '#14df3b';
 export const scrollerRangeDefault = 8;
 export const scrollerTweenDurationDefault = 10;
 export const tweenDurationDefault = 1000;
+export const syncTimelineDurationDefault = 1000;
 export const tweenRealtiveDefault = false;
 export const springRealtiveDefault = false;
 export const lerpRelativeDefault = false;
@@ -106,11 +107,10 @@ export const setupValidation = (obj, fallback) => {
         type: String,
     });
 
-    const sequencerDuration = checkSetUpType({
+    const sequencerDuration = checkSetUpDuration({
         prop: 'sequencer.duration',
         value: obj?.sequencer?.duration,
         defaultValue: fallback?.sequencer?.duration ?? sequencerDurationDefault,
-        type: Number,
     });
 
     const sequencerEase = checkSetUpEase(
@@ -118,6 +118,13 @@ export const setupValidation = (obj, fallback) => {
         'sequencer',
         fallback?.sequencer?.ease
     );
+
+    const syncTimelineDuration = checkSetUpDuration({
+        prop: 'syncTimeline.duration',
+        value: obj?.syncTimeline?.duration,
+        defaultValue:
+            fallback?.syncTimeline?.duration ?? syncTimelineDurationDefault,
+    });
 
     const scrollTriggerSpringConfig = checkSetUpType({
         prop: 'scrolTrigger.springConfig',
@@ -172,12 +179,11 @@ export const setupValidation = (obj, fallback) => {
         type: Number,
     });
 
-    const scrollerTweenDuration = checkSetUpType({
+    const scrollerTweenDuration = checkSetUpDuration({
         prop: 'parallaxTween.duration',
         value: obj?.parallaxTween?.duration,
         defaultValue:
             fallback?.parallaxTween?.duration ?? scrollerTweenDurationDefault,
-        type: Number,
     });
 
     const scrollerTweenEase = checkSetUpEase(
@@ -186,11 +192,11 @@ export const setupValidation = (obj, fallback) => {
         fallback?.parallaxTween?.ease
     );
 
-    const tweenDuration = checkSetUpType({
+    const tweenDuration = checkSetUpDuration({
         prop: 'tween.duration',
         value: obj?.tween?.duration,
         defaultValue: fallback?.tween?.duration ?? tweenDurationDefault,
-        type: Number,
+        allowZero: true,
     });
 
     const tweenEase = checkSetUpEase(
@@ -252,6 +258,9 @@ export const setupValidation = (obj, fallback) => {
             // @ts-ignore
             ease: sequencerEase,
         },
+        syncTimeline: {
+            duration: syncTimelineDuration,
+        },
         scrollTrigger: {
             springConfig: scrollTriggerSpringConfig,
             lerpConfig: scrollTriggerLerpConfig,
@@ -309,6 +318,34 @@ const checkSetUpType = ({ prop, value, defaultValue, type }) => {
             `handleSetUp error: ${prop}: ${value}, is not valid must be a ${MobCore.getTypeName(
                 type
             )}`
+        );
+
+    return isValid ? value : defaultValue;
+};
+
+/**
+ * Duration of sequencer / syncTimeline / parallaxTween: a number greater than 0 (the modules use it as a divisor).
+ * Tween: a number greater than or equal to 0 (0 = immediate tween).
+ *
+ * @param {Object} obj
+ * @param {string} obj.prop
+ * @param {any} obj.value
+ * @param {number} obj.defaultValue
+ * @param {boolean} [obj.allowZero]
+ * @returns {number}
+ */
+const checkSetUpDuration = ({
+    prop,
+    value,
+    defaultValue,
+    allowZero = false,
+}) => {
+    const isValid =
+        MobCore.checkType(Number, value) &&
+        (allowZero ? value >= 0 : value > 0);
+    if (!isValid)
+        console.warn(
+            `handleSetUp error: ${prop}: ${value}, is not valid must be a Number greater than ${allowZero ? 'or equal to ' : ''}0`
         );
 
     return isValid ? value : defaultValue;

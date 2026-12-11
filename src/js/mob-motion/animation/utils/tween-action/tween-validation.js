@@ -113,18 +113,31 @@ export const sequencerRangeValidate = ({ start, end }) => {
 };
 
 /**
+ * Duration of sequencer / sync timeline / stagger / scroller tween: a number greater than 0 (it is used as a divisor).
+ *
+ * @param {any} duration
+ * @returns {boolean}
+ */
+export const isPositiveDuration = (duration) =>
+    MobCore.checkType(Number, duration) && duration > 0;
+
+/**
  * Check if new duration value is Valid
  *
  * @param {number | undefined} duration
+ * @param {number} [defaultValue] Value used when duration is missing or not valid: default of the module (default:
+ *   sequencer duration).
  * @returns {number}
  */
-export const durationIsValid = (duration) => {
-    const isValid = MobCore.checkType(Number, duration);
-    if (!isValid && duration) durationWarining(duration);
+export const durationIsValid = (
+    duration,
+    defaultValue = handleSetUp.get('sequencer').duration
+) => {
+    const isValid = isPositiveDuration(duration);
+    if (!isValid && duration !== undefined && duration !== null)
+        durationWarining(duration);
 
-    return isValid
-        ? /** @type {number} */ (duration)
-        : handleSetUp.get('sequencer').duration;
+    return isValid ? /** @type {number} */ (duration) : defaultValue;
 };
 
 /**
@@ -452,7 +465,7 @@ export const springConfigPropIsValid = (obj) => {
 };
 
 /**
- * Check if duration definition is valid
+ * Check if duration definition is valid: a number (or a function returning a number) greater than or equal to 0.
  *
  * @param {Number | Function | undefined} duration
  * @returns {number}
@@ -461,7 +474,8 @@ export const durationIsNumberOrFunctionIsValid = (duration) => {
     const durationIsFn = MobCore.checkType(Function, duration);
     // @ts-ignore
     const durationResult = durationIsFn ? duration() : duration;
-    const isValid = MobCore.checkType(Number, durationResult);
+    const isValid =
+        MobCore.checkType(Number, durationResult) && durationResult >= 0;
     if (!isValid && duration) durationNumberOrFunctionWarining(duration);
 
     return isValid ? durationResult : handleSetUp.get('tween').duration;

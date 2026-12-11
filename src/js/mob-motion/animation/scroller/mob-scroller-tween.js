@@ -16,6 +16,7 @@ import {
     easeScrollerTweenIsValid,
 } from '../utils/tween-action/tween-validation.js';
 import { MobCore } from '../../../mob-core/index.js';
+import { handleSetUp } from '../../setup.js';
 import { getValueObj } from '../utils/tween-action/get-values.js';
 import { STAGGER_DEFAULT_INDEX_OBJ } from '../utils/stagger/stagger-costant.js';
 
@@ -101,7 +102,10 @@ export default class MobScrollerTween {
      */
     constructor(data) {
         this.#ease = easeScrollerTweenIsValid(data?.ease);
-        this.#duration = durationIsValid(data?.duration);
+        this.#duration = durationIsValid(
+            data?.duration,
+            handleSetUp.get('parallaxTween').duration
+        );
         this.#stagger = getStaggerFromProps(data);
         this.#values = [];
         this.#callbackOnStop = [];

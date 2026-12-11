@@ -1,7 +1,12 @@
 import { clamp } from '../utils/animation-utils.js';
-import { syncTimelineLabelWarning } from '../utils/warning.js';
+import {
+    durationWarining,
+    syncTimelineLabelWarning,
+} from '../utils/warning.js';
+import { handleSetUp } from '../../setup.js';
 import {
     durationIsValid,
+    isPositiveDuration,
     repeatIsValid,
     valueIsBooleanAndReturnDefault,
 } from '../utils/tween-action/tween-validation.js';
@@ -209,7 +214,10 @@ export default class MobSyncTimeline {
      * @param {import('./type.js').SyncTimeline} data
      */
     constructor(data = {}) {
-        this.#duration = durationIsValid(data?.duration);
+        this.#duration = durationIsValid(
+            data?.duration,
+            handleSetUp.get('syncTimeline').duration
+        );
         this.#yoyo = valueIsBooleanAndReturnDefault(
             data?.yoyo,
             'syncTimeline: yoyo',
@@ -458,7 +466,10 @@ export default class MobSyncTimeline {
      */
     #getTimeFromLabel(label) {
         const labelObj = this.#sequencers.reduce(
-            (previous, current) => {
+            (
+                /** @type {{ name: string; time: number } | undefined} */ previous,
+                current
+            ) => {
                 const currentLabels = current.getLabels();
                 const labelsMatched = currentLabels.find(
                     ({ name: currentName }) => currentName === label
@@ -466,10 +477,13 @@ export default class MobSyncTimeline {
 
                 return labelsMatched || previous;
             },
-            { name: '', time: 0 }
+            undefined
         );
 
-        if (!labelObj) syncTimelineLabelWarning(label);
+        if (!labelObj) {
+            syncTimelineLabelWarning(label);
+            return 0;
+        }
 
         return labelObj.time;
     }
@@ -859,10 +873,21 @@ export default class MobSyncTimeline {
     }
 
     /**
+     * Set duration (a number greater than 0, otherwise warning and duration unchanged). The sequencers already added
+     * are scaled to the new duration.
+     *
      * @type {import('./type.js').SyncTimelineSetDuration}
      */
     setDuration(duration) {
+        if (!isPositiveDuration(duration)) {
+            durationWarining(duration);
+            return this;
+        }
+
         this.#duration = duration;
+        for (const sequencer of this.#sequencers) {
+            sequencer.setStretchFactor(duration);
+        }
 
         return this;
     }

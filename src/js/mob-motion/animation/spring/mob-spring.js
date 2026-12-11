@@ -4,7 +4,7 @@ import {
     setFromCurrentByTo,
     setFromToByCurrent,
     setReverseValues,
-    setRelative,
+    applyRelative,
 } from '../utils/tween-action/set-values.js';
 import { mergeDeep } from '../../utils/merge-deep.js';
 import { setStagger } from '../utils/stagger/set-stagger.js';
@@ -413,20 +413,21 @@ export default class MobSpring {
      * @type {import('../../utils/type.js').DoAction<import('./type.js').SpringActions>} obj To Values
      */
     #doAction(newObjectParsed, newObjectRaw, spacialProps = {}) {
-        this.#values = mergeArray(newObjectParsed, this.#values);
-
         const { reverse, immediate } = this.#mergeProps(spacialProps);
+
+        /**
+         * Relative values become absolute before the merge (only the keys of the call).
+         */
+        this.#values = mergeArray(
+            applyRelative(newObjectParsed, this.#values, this.#relative),
+            this.#values
+        );
 
         /**
          * Check reverse.
          */
         if (valueIsBooleanAndTrue(reverse, 'reverse'))
             this.#values = setReverseValues(newObjectRaw, this.#values);
-
-        /**
-         * Update relative.
-         */
-        this.#values = setRelative(this.#values, this.#relative);
 
         /**
          * Execute immediate if settled and exit.
@@ -866,22 +867,21 @@ export default class MobSpring {
          */
         const setObjectParsed = parseSetObject(setObject);
 
+        const { reverse } = this.#mergeProps(specialProps ?? {});
+
         /**
-         * Update values
+         * Update values, relative values become absolute before the merge (only the keys of the call).
          */
-        this.#values = mergeArray(setObjectParsed, this.#values);
+        this.#values = mergeArray(
+            applyRelative(setObjectParsed, this.#values, this.#relative),
+            this.#values
+        );
 
         /**
          * Check and update reverse.
          */
-        const { reverse } = this.#mergeProps(specialProps ?? {});
         if (valueIsBooleanAndTrue(reverse, 'reverse'))
             this.#values = setReverseValues(setObject, this.#values);
-
-        /**
-         * Check and update relative.
-         */
-        this.#values = setRelative(this.#values, this.#relative);
 
         /**
          * Finally update current value.
@@ -1019,12 +1019,13 @@ export default class MobSpring {
     }
 
     /**
-     * Return active state.
+     * Return active state: true while moving and while paused with a run still pending (as time tween and
+     * timelines). `#isRunning` is false in pause because `resume()` uses it to restart the frames.
      *
      * @returns {boolean}
      */
     isActive() {
-        return this.#isRunning;
+        return this.#isRunning || (this.#pauseStatus && !!this.#currentResolve);
     }
 
     /**

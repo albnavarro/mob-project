@@ -70,6 +70,11 @@ export class MobHorizontalScroller {
     #unsubscribeScroll;
 
     /**
+     * @type {() => void}
+     */
+    #unsubscribeResize = () => {};
+
+    /**
      * @type {boolean}
      */
     #useDrag;
@@ -1239,7 +1244,7 @@ export class MobHorizontalScroller {
         this.#initScroller();
         if (this.#useDrag) this.#addDragListener();
 
-        MobCore.useResize(({ horizontalResize }) =>
+        this.#unsubscribeResize = MobCore.useResize(({ horizontalResize }) =>
             this.onResize(horizontalResize)
         );
 
@@ -1307,6 +1312,8 @@ export class MobHorizontalScroller {
      * @type {() => void}
      */
     destroy() {
+        this.#unsubscribeResize();
+        this.#unsubscribeResize = () => {};
         this.#killScroller({ destroyAll: true });
     }
 }

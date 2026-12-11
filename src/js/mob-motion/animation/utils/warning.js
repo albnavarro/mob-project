@@ -138,6 +138,24 @@ export const syncTimelineLabelWarning = (label) => {
 };
 
 /**
+ * @param {any} name
+ * @returns {void}
+ */
+export const sequencerLabelNameWarning = (name) => {
+    console.warn(
+        `sequencer.label(name,time) ${name}: name must be a non-empty string`
+    );
+};
+
+/**
+ * @param {any} time
+ * @returns {void}
+ */
+export const sequencerLabelTimeWarning = (time) => {
+    console.warn(`sequencer.label(name,time) ${time}: time must be a Number`);
+};
+
+/**
  * @param {any} fn
  * @returns {void}
  */
@@ -262,7 +280,7 @@ export const staggerFromGenericWarning = (from) => {
  */
 export const durationWarining = (value) => {
     console.warn(
-        `duration error: ${value} is not valid duration must be a number`
+        `duration error: ${value} is not valid duration must be a number greater than 0`
     );
 };
 
@@ -272,7 +290,7 @@ export const durationWarining = (value) => {
  */
 export const durationNumberOrFunctionWarining = (value) => {
     console.warn(
-        `duration error: ${value} is not valid duration must be a number or a Function that return a number`
+        `duration error: ${value} is not valid duration must be a number greater than or equal to 0, or a Function that return it`
     );
 };
 

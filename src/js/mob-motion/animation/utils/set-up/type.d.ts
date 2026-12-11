@@ -44,7 +44,7 @@ export interface SetUpType {
     sequencer: {
         /**
          * Default value of the time range of the animation, both syncTimeline and scrollTrigger will take care of
-         * processing the value as needed. Default: `{ duration: 10 }`
+         * processing the value as needed. Must be greater than 0. Default: `{ duration: 10 }`
          */
         duration: number;
 
@@ -52,6 +52,14 @@ export interface SetUpType {
          * Default essing function used by the sequencer. Default: `{ ease: easeLinear }`
          */
         ease: EaseTypes;
+    };
+
+    syncTimeline: {
+        /**
+         * Duration in milliseconds used by a syncTimeline created without a valid duration. The sequencers added to
+         * the timeline are scaled to this duration. Must be greater than 0. Default: `{ duration: 1000 }`.
+         */
+        duration: number;
     };
 
     scrollTrigger: {
@@ -101,7 +109,7 @@ export interface SetUpType {
     parallaxTween: {
         /**
          * Default value of the time range of the animation, both syncTimeline and scrollTrigger will take care of
-         * processing the value as needed. Default: `{ duration: 10 }`.
+         * processing the value as needed. Must be greater than 0. Default: `{ duration: 10 }`.
          */
         duration: number;
 
@@ -113,7 +121,7 @@ export interface SetUpType {
 
     tween: {
         /**
-         * Default tween duration, Default: `{ duration: 1000 }` ( value in milliseconds ).
+         * Default tween duration, greater than or equal to 0. Default: `{ duration: 1000 }` ( value in milliseconds ).
          */
         duration: number;
 

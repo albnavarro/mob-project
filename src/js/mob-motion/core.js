@@ -32,6 +32,9 @@ import { handleVelocity } from './event/velocity-utils/handle-velocity.js';
  *             duration: 10,
  *             ease: 'easeLinear',
  *         },
+ *         syncTimeline: {
+ *             duration: 1000,
+ *         },
  *         scrollTrigger: {
  *             springConfig: 'default',
  *             lerpConfig: 0.06,

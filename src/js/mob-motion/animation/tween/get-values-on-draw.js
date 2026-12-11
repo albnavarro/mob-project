@@ -16,6 +16,16 @@ export const tweenGetValueOnDraw = ({
 }) => {
     return values.map((item) => {
         if (item.shouldUpdate) {
+            /**
+             * Duration 0 (immediate tween): the ease would divide by 0 (NaN), go straight to the destination.
+             */
+            if (duration <= 0) {
+                return {
+                    ...item,
+                    currentValue: getRoundedValue(item.toValue),
+                };
+            }
+
             // @ts-ignore
             const rawCurrentValue = ease(
                 timeElapsed,

@@ -50,6 +50,30 @@ export const removeSelfIdToBindInstanceBy = ({ selfId, bindId }) => {
 };
 
 /**
+ * Remove bound id from store that bind it.
+ *
+ * - Used when a bound store is destroyed before the store that bind it.
+ * - Every reader already skip missing ids, this keeps `bindInstance` consistent.
+ *
+ * @param {object} params
+ * @param {string} params.selfId
+ * @param {string} params.bindById
+ * @returns {void}
+ */
+export const removeSelfIdFromBindInstance = ({ selfId, bindById }) => {
+    const state = getStateFromMainMap(bindById);
+    if (!state) return;
+
+    const { bindInstance } = state;
+    const bindInstanceUpdated = bindInstance.filter((id) => id !== selfId);
+
+    updateMainMap(bindById, {
+        ...state,
+        bindInstance: bindInstanceUpdated,
+    });
+};
+
+/**
  * @param {object} params
  * @param {import('./type').BindStoreValueType} params.bindStores
  * @param {import('./type').StoreMapValue} params.selfStore

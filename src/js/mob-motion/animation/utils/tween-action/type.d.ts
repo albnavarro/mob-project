@@ -57,7 +57,7 @@ export type MergeTweenData = <T extends Record<'prop', any>[]>(
 ) => MergetTweenReturnType<AllActionType[], T>;
 
 /**
- * Set Relative Spring & Lerp
+ * Relative values of a call, all tweens.
  */
 interface RequiredCommonTweenField {
     fromValue: number;
@@ -67,13 +67,14 @@ interface RequiredCommonTweenField {
     prop: string;
 }
 
-type SetRelative = <T extends Record<string, any>>(
-    arr: (RequiredCommonTweenField & T)[],
+export type ApplyRelative = <P extends { prop: string }>(
+    parsed: P[],
+    arr: { prop: string; currentValue: number }[],
     isRelative: boolean
-) => (RequiredCommonTweenField & T)[];
+) => P[];
 
 /**
- * Set Relative Tween
+ * Set toValProcessed, time tween.
  */
 export interface RequiredTwenFileds {
     currentValue: number;
@@ -84,9 +85,8 @@ export interface RequiredTwenFileds {
     toValue: number;
 }
 
-export type SetRelativeTween = <T extends Record<string, any>>(
-    arr: (RequiredTwenFileds & T)[],
-    isRelative: boolean
+export type SetToValProcessed = <T extends Record<string, any>>(
+    arr: (RequiredTwenFileds & T)[]
 ) => (RequiredTwenFileds & T)[];
 
 /**

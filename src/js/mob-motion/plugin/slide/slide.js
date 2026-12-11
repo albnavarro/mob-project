@@ -175,6 +175,14 @@ export const MobSlide = (() => {
         target.style.height = `${currentHeight}px`;
 
         await tween.goTo({ val: height }, { duration: 500 });
+
+        /**
+         * An up() during the run redirects the same tween to 0 and resolves this await at the end: the element is
+         * closed, do not reopen it with height auto.
+         */
+        const { val: endHeight } = tween.get();
+        if (endHeight !== height) return;
+
         MobCore.useNextTick(() => {
             target.style.height = `auto`;
         });

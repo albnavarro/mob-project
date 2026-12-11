@@ -29,8 +29,16 @@ export default class MobMasterSequencer {
      */
     #children;
 
+    /**
+     * Last duration passed to setStretchFactor (syncTimeline.add): applied to the children added later.
+     *
+     * @type {number | undefined}
+     */
+    #stretchDuration;
+
     constructor() {
         this.#children = [];
+        this.#stretchDuration = undefined;
     }
 
     /**
@@ -52,6 +60,8 @@ export default class MobMasterSequencer {
      */
     add(item) {
         this.#children.push(item);
+        if (this.#stretchDuration !== undefined)
+            item.setStretchFactor(this.#stretchDuration);
     }
 
     /**
@@ -85,6 +95,7 @@ export default class MobMasterSequencer {
      * @returns {void}
      */
     setStretchFactor(val) {
+        this.#stretchDuration = val;
         for (const item of this.#children) {
             item.setStretchFactor(val);
         }
@@ -155,5 +166,6 @@ export default class MobMasterSequencer {
             item.destroy();
         }
         this.#children = [];
+        this.#stretchDuration = undefined;
     }
 }

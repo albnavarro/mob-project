@@ -15,6 +15,9 @@ import {
     staggerIsOutOfRangeWarning,
     syncTimelineAddFnWarning,
     syncTimelineAddTimeWarning,
+    sequencerLabelNameWarning,
+    sequencerLabelTimeWarning,
+    durationWarining,
 } from '../utils/warning.js';
 import {
     goToSyncUtils,
@@ -22,6 +25,7 @@ import {
     goFromToSyncUtils,
 } from './sync-actions.js';
 import {
+    isPositiveDuration,
     durationIsValid,
     easeIsValid,
     initialDataPropValidate,
@@ -49,16 +53,51 @@ export default class MobSequencer {
     #values;
 
     /**
-     * Timeline array
+     * Timeline array, in sequencer units (0 → duration).
      *
      * @type {import('./type.js').SequencerRow[]}
      */
     #timeline;
 
     /**
+     * Labels, in sequencer units.
+     *
      * @type {import('./type.js').LabelType[]}
      */
     #labels;
+
+    /**
+     * Factor between the duration of the syncTimeline and the sequencer duration (setStretchFactor). 1 = no stretch.
+     *
+     * @type {number}
+     */
+    #stretchFactor;
+
+    /**
+     * Last duration passed to setStretchFactor (duration of the syncTimeline): setDuration computes the factor again
+     * from it.
+     *
+     * @type {number | undefined}
+     */
+    #stretchDuration;
+
+    /**
+     * #timeline, #labels, #callbackAdd scaled by #stretchFactor: used by draw and getLabels. Always computed from the
+     * originals, so setStretchFactor can be called more than once and values added later are scaled too.
+     *
+     * @type {import('./type.js').SequencerRow[]}
+     */
+    #timelineScaled;
+
+    /**
+     * @type {import('./type.js').LabelType[]}
+     */
+    #labelsScaled;
+
+    /**
+     * @type {import('./type.js').AddType[]}
+     */
+    #callbackAddScaled;
 
     /**
      * @type {import('../utils/callbacks/type.js').CallbackDefault}
@@ -179,6 +218,11 @@ export default class MobSequencer {
         this.#callbackCache = [];
         this.#callbackOnStop = [];
         this.#callbackAdd = [];
+        this.#stretchFactor = 1;
+        this.#stretchDuration = undefined;
+        this.#timelineScaled = this.#timeline;
+        this.#labelsScaled = this.#labels;
+        this.#callbackAddScaled = this.#callbackAdd;
         this.#unsubscribeCache = [];
         this.#duration = durationIsValid(data?.duration);
         this.#type = 'sequencer';
@@ -251,7 +295,7 @@ export default class MobSequencer {
          * Get new values
          */
         this.#values = sequencerGetValusOnDraw({
-            timeline: this.#timeline,
+            timeline: this.#timelineScaled,
             valuesState: this.#values,
             partial,
         });
@@ -285,7 +329,7 @@ export default class MobSequencer {
     #actionAtFirstRender(time = 0) {
         if (!this.#forceAddFnAtFirstRun) return;
 
-        for (const { fn, time: fnTime } of this.#callbackAdd) {
+        for (const { fn, time: fnTime } of this.#callbackAddScaled) {
             const mustFireForward = {
                 shouldFire: time >= fnTime,
                 direction: directionConstant.FORWARD,
@@ -317,7 +361,7 @@ export default class MobSequencer {
      * @property {number} [time=0] Default is `0`
      */
     #fireAddCallback(time = 0) {
-        for (const { fn, time: fnTime } of this.#callbackAdd) {
+        for (const { fn, time: fnTime } of this.#callbackAddScaled) {
             /*
              * In forward mode current time must be greater or equal than fn time
              * and the last current time must be minor than fn time to prevent
@@ -346,6 +390,45 @@ export default class MobSequencer {
 
             fn({ direction: this.#direction, value: time, isForced: false });
         }
+    }
+
+    /**
+     * Compute #timelineScaled, #labelsScaled, #callbackAddScaled from the originals (sequencer units). Called by
+     * setStretchFactor and by every method that adds a row, a label or an add callback.
+     *
+     * @returns {void}
+     */
+    #updateScaled() {
+        const factor = this.#stretchFactor;
+
+        if (factor === 1) {
+            this.#timelineScaled = this.#timeline;
+            this.#labelsScaled = this.#labels;
+            this.#callbackAddScaled = this.#callbackAdd;
+            return;
+        }
+
+        /**
+         * @param {number} value
+         * @returns {number}
+         */
+        const scale = (value) => getRoundedValue(value * factor);
+
+        this.#timelineScaled = this.#timeline.map((item) => ({
+            ...item,
+            start: scale(item.start),
+            end: scale(item.end),
+        }));
+
+        this.#labelsScaled = this.#labels.map((item) => ({
+            ...item,
+            time: scale(item.time),
+        }));
+
+        this.#callbackAddScaled = this.#callbackAdd.map((item) => ({
+            ...item,
+            time: scale(item.time),
+        }));
     }
 
     /**
@@ -450,35 +533,9 @@ export default class MobSequencer {
      * @type {import('./type.js').CequencerSetStretchFacor}
      */
     setStretchFactor(duration = 0) {
-        const stretchFactor = duration / this.#duration;
-
-        this.#timeline = [...this.#timeline].map((item) => {
-            const { start, end } = item;
-
-            return {
-                ...item,
-                start: getRoundedValue(start * stretchFactor),
-                end: getRoundedValue(end * stretchFactor),
-            };
-        });
-
-        this.#labels = [...this.#labels].map((item) => {
-            const { time } = item;
-
-            return {
-                ...item,
-                time: getRoundedValue(time * stretchFactor),
-            };
-        });
-
-        this.#callbackAdd = [...this.#callbackAdd].map((item) => {
-            const { time } = item;
-
-            return {
-                ...item,
-                time: getRoundedValue(time * stretchFactor),
-            };
-        });
+        this.#stretchDuration = duration;
+        this.#stretchFactor = duration / this.#duration;
+        this.#updateScaled();
     }
 
     /**
@@ -557,6 +614,7 @@ export default class MobSequencer {
             timeline: newTimeline,
             activeProp,
         });
+        this.#updateScaled();
 
         return this;
     }
@@ -609,6 +667,7 @@ export default class MobSequencer {
             timeline: newTimeline,
             activeProp,
         });
+        this.#updateScaled();
 
         return this;
     }
@@ -658,6 +717,7 @@ export default class MobSequencer {
             duration: this.#duration,
             propToFind: '',
         });
+        this.#updateScaled();
 
         return this;
     }
@@ -676,7 +736,15 @@ export default class MobSequencer {
      * @type {import('./type.js').SequencerLabel}
      */
     label(name = '', time = 0) {
+        const nameIsValid = MobCore.checkType(String, name) && name.length > 0;
+        const timeIsValid = MobCore.checkType(Number, time);
+
+        if (!nameIsValid) sequencerLabelNameWarning(name);
+        if (!timeIsValid) sequencerLabelTimeWarning(time);
+        if (!nameIsValid || !timeIsValid) return this;
+
         this.#labels.push({ name, time });
+        this.#updateScaled();
         return this;
     }
 
@@ -686,7 +754,7 @@ export default class MobSequencer {
      * @type {import('./type.js').SequencerGetLabels}
      */
     getLabels() {
-        return this.#labels;
+        return this.#labelsScaled.map((label) => ({ ...label }));
     }
 
     /**
@@ -707,6 +775,7 @@ export default class MobSequencer {
         if (!addIsValid) return this;
 
         this.#callbackAdd.push({ fn, time });
+        this.#updateScaled();
         return this;
     }
 
@@ -778,7 +847,25 @@ export default class MobSequencer {
      * @type {import('./type.js').SequencerSetDuration}
      */
     setDuration(val = 0) {
+        if (!isPositiveDuration(val)) {
+            durationWarining(val);
+            return;
+        }
+
         this.#duration = val;
+
+        /**
+         * Rows added from now on without `end` reach the new duration ( rows already added keep their range ).
+         */
+        this.#defaultProp = { ...this.#defaultProp, end: val };
+
+        /**
+         * Inside a syncTimeline the factor depends on the sequencer duration: compute it again.
+         */
+        if (this.#stretchDuration === undefined) return;
+
+        this.#stretchFactor = this.#stretchDuration / this.#duration;
+        this.#updateScaled();
     }
 
     /**
@@ -828,10 +915,14 @@ export default class MobSequencer {
     destroy() {
         this.#values = [];
         this.#timeline = [];
+        this.#labels = [];
         this.#callback = [];
         this.#callbackCache = [];
         this.#callbackOnStop = [];
         this.#callbackAdd = [];
+        this.#stretchFactor = 1;
+        this.#stretchDuration = undefined;
+        this.#updateScaled();
         for (const unsubscribe of this.#unsubscribeCache) unsubscribe();
         this.#unsubscribeCache = [];
     }

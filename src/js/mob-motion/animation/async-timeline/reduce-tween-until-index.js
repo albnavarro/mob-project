@@ -32,7 +32,19 @@ export const reduceTweenUntilIndex = ({ timeline, tween, index }) => {
          * Align isntant without promise the tween so we have all the data of tween
          * the current and the previous merged
          */
-        currentTween?.data?.tween?.setImmediate?.(currentTween?.data?.valuesTo);
+        /*
+         * A step with `relative: false` ( autoSet blocks ) holds absolute values: keep it also here. The other steps
+         * follow the tween ( `relative` of the constructor ).
+         */
+        const stepProps =
+            currentTween?.data?.tweenProps?.relative === false
+                ? { relative: false }
+                : {};
+
+        currentTween?.data?.tween?.setImmediate?.(
+            currentTween?.data?.valuesTo,
+            stepProps
+        );
         const currentValueTo = currentTween?.data?.tween?.getToNativeType?.();
 
         /*
@@ -52,6 +64,6 @@ export const reduceTweenUntilIndex = ({ timeline, tween, index }) => {
     /**
      * Reset tween to initial value.
      */
-    tween.setImmediate(initialData);
+    tween.setImmediate(initialData, { relative: false });
     return result;
 };

@@ -12,6 +12,7 @@ import {
     scrollerTweenDurationDefault,
     sequencerDurationDefault,
     setupValidation,
+    syncTimelineDurationDefault,
     springConfigDefault,
     tweenDurationDefault,
     tweenRealtiveDefault,
@@ -34,6 +35,9 @@ function getData() {
         sequencer: {
             duration: sequencerDurationDefault,
             ease: easeDefault,
+        },
+        syncTimeline: {
+            duration: syncTimelineDurationDefault,
         },
         scrollTrigger: {
             springConfig: springConfigDefault,
@@ -100,6 +104,9 @@ export const handleSetUp = (() => {
      *         sequencer: {
      *             duration: 10,
      *             ease: 'easeLinear',
+     *         },
+     *         syncTimeline: {
+     *             duration: 1000,
      *         },
      *         scrollTrigger: {
      *             springConfig: 'default',

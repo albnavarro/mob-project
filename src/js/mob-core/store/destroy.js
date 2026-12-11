@@ -1,4 +1,7 @@
-import { removeSelfIdToBindInstanceBy } from './bind-store';
+import {
+    removeSelfIdFromBindInstance,
+    removeSelfIdToBindInstanceBy,
+} from './bind-store';
 import { removeIdFromWaitMap } from './fire-queque';
 import { removeStateFromMainMap, storeMap } from './store-map';
 
@@ -20,6 +23,13 @@ export const destroyStoreEntryPoint = (instanceId) => {
         console.warn(
             `${instanceId} store will be destroyed but is used by another store.`
         );
+
+    /**
+     * Remove itself from bindInstance of stores that bind it.
+     */
+    for (const id of state.bindInstanceBy) {
+        removeSelfIdFromBindInstance({ selfId: instanceId, bindById: id });
+    }
 
     state.callbackComputed.clear();
     state.computedPropsQueque.clear();

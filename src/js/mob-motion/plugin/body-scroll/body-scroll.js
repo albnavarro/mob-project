@@ -16,6 +16,7 @@ import {
 @type {import('../../animation/tween/type.js').EaseTypes}
 */
 const defaultPreset = 'easeOutQuad';
+const defaultDuration = 500;
 
 /**
 @type {MobTimeTween}
@@ -125,11 +126,22 @@ export const MobBodyScroll = (() => {
         /**
          * Props
          */
-        const duration = valueIsNumberAndReturnDefault(
+        const durationParsed = valueIsNumberAndReturnDefault(
             data?.duration,
             'bodyScroll: duration',
-            500
+            defaultDuration
         );
+
+        /**
+         * 0 is valid (immediate scroll). A negative value would be refused by the tween, that falls back to the global
+         * tween duration: use the module default instead.
+         */
+        if (durationParsed < 0)
+            console.warn(
+                `bodyScroll: duration: '${durationParsed}' is not valid, must be a Number greater than or equal to 0`
+            );
+
+        const duration = durationParsed >= 0 ? durationParsed : defaultDuration;
 
         shouldUseOverflow = valueIsBooleanAndReturnDefault(
             data?.overflow,
@@ -137,13 +149,16 @@ export const MobBodyScroll = (() => {
             false
         );
 
-        if (easeTweenIsValid(data?.ease)) {
-            tween?.updateEase?.(
-                /** @type {import('../../animation/tween/type.js').EaseTypes} */ (
-                    data?.ease
-                )
-            );
-        }
+        /**
+         * Without ease (or with an invalid one, warning) use the module preset, not the global tween default:
+         * easeTweenIsValid returns the global default when ease is missing or invalid.
+         */
+        const ease =
+            data?.ease && easeTweenIsValid(data.ease) === data.ease
+                ? data.ease
+                : defaultPreset;
+
+        tween?.updateEase?.(ease);
 
         if (shouldUseOverflow) document.body.style.overflow = 'hidden';
 
@@ -154,7 +169,15 @@ export const MobBodyScroll = (() => {
             await tween.goFromTo(
                 { val: window.scrollY },
                 { val: targetParsed },
-                { duration: Math.max(1, duration) }
+                { duration }
+            );
+
+            /**
+             * The tween promise resolves one frame before the last value reaches the subscriber (window.scrollTo):
+             * wait for it, so page scroll restarts from the target and callers find the window already there.
+             */
+            await /** @type {Promise<void>} */ (
+                new Promise((resolve) => MobCore.useNextFrame(() => resolve()))
             );
         } catch (error) {
             console.log(error);
